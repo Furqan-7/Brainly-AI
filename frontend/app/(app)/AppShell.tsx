@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
     Archive,
+    ArrowRight,
     Copy,
     Download,
     FolderOpen,
@@ -384,10 +385,22 @@ function Sidebar({ me, onAdd, onNavigate }: { me: Me | null; onAdd: () => void; 
                     <Copy className="size-4" /> Tidy up duplicates
                 </Link>
                 {me && (
-                    <div className="grid gap-2.5 rounded-xl bg-surface-container-high/50 px-3 py-2.5">
+                    <Link
+                        href="/plans"
+                        onClick={onNavigate}
+                        title="See plans and usage"
+                        aria-current={pathname === "/plans" ? "page" : undefined}
+                        className="group grid gap-2.5 rounded-xl bg-surface-container-high/50 px-3 py-2.5 transition-colors hover:bg-surface-container-high"
+                    >
                         <UsageBar label="Memories" used={me.usage.memoryCount} limit={me.plan.maxMemories} />
                         <UsageBar label="AI answers today" used={me.usage.chatsToday} limit={me.plan.chatsPerDay} />
-                    </div>
+                        {me.plan.name !== "premium" && (
+                            <span className="flex items-center justify-between text-[12px] font-medium text-on-surface">
+                                Upgrade to Pro
+                                <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                            </span>
+                        )}
+                    </Link>
                 )}
                 <div className="flex items-center gap-2.5 px-1">
                     <span className="grid size-9 flex-none place-items-center rounded-full bg-primary-container font-headline text-base text-white">
@@ -595,7 +608,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     if (loading || !me) {
         return (
-            <div className="ui-zoom-75 grid min-h-[calc(100svh/var(--ui-zoom,1))] w-full place-items-center bg-lp-dots">
+            <div className="ui-zoom-75 grid min-h-[calc(100svh/var(--ui-zoom,1))] w-full place-items-center bg-lp-paper">
                 <Loader2 className="size-6 animate-spin text-on-surface-variant" />
             </div>
         );
@@ -603,8 +616,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     return (
         <ShellContext.Provider value={{ me, refreshMe: refresh, collections, reloadCollections, counts, reloadCounts, openAddContent, chats, reloadChats, setDecor }}>
-            {/* Chat sits on the plain paper colour; the dot grid there competes with the text */}
-            <div className={`ui-zoom-75 isolate min-h-[calc(100svh/var(--ui-zoom,1))] w-full flex-1 text-on-surface ${pathname === "/chat" ? "bg-lp-paper" : "bg-lp-dots"}`}>
+            <div className="ui-zoom-75 isolate min-h-[calc(100svh/var(--ui-zoom,1))] w-full flex-1 bg-lp-paper text-on-surface">
                 {/* Faint collage art at the right edge during a chat (wide screens only, behind everything) */}
                 <AnimatePresence>
                     {decor && pathname === "/chat" && (
