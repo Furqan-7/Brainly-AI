@@ -495,6 +495,7 @@ contentRouter.get("/api/content/duplicates", MiddleWhere, async (req, res) => {
 /** Serves an uploaded file to its owner, or to anyone if it's in a publicly shared collection. */
 contentRouter.get("/api/files/:id", async (req, res, next) => {
     const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(404).json({ message: "File not found", success: false });
     const memory = await prisma.memories.findUnique({
         where: { id },
         select: { file_path: true, userId: true, collections: { where: { shareSlug: { not: null } }, select: { id: true } } },

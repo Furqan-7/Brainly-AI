@@ -36,7 +36,8 @@ export async function signInWithProvider({ provider, providerAccountId, email, u
     }
 
     // 2. a user with this email signed up with a password, or 3. a brand new user
-    let user = await prisma.user.findUnique({ where: { email } });
+    // Ignoring case, like sign-up and sign-in: "Me@Gmail.com" and "me@gmail.com" are one account
+    let user = await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, orderBy: { id: "asc" } });
     if (!user) {
         user = await prisma.user.create({ data: { email, username, emailVerified: new Date() } });
     } else if (!user.emailVerified) {

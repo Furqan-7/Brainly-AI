@@ -12,7 +12,7 @@ import { ArrowChip, shine } from "@/app/components/landing/motion";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 /**
- * Two-column auth screen: the form on dotted paper, and a framed collage on the other side
+ * Two-column auth screen: the form on plain paper, and a framed collage on the other side
  * with a few hand-placed shapes (coral sun, mustard dot, construction lines) like the artwork.
  */
 export function AuthLayout({
@@ -68,7 +68,7 @@ export function AuthLayout({
     );
 
     return (
-        <div className="ui-zoom-80 grid min-h-[calc(100svh/var(--ui-zoom,1))] w-full flex-1 bg-lp-dots text-on-surface lg:grid-cols-2">
+        <div className="ui-zoom-80 grid min-h-[calc(100svh/var(--ui-zoom,1))] w-full flex-1 bg-lp-paper text-on-surface lg:grid-cols-2">
             {artSide === "left" && artPanel}
             <div className="flex min-h-[calc(100svh/var(--ui-zoom,1))] flex-col px-6 py-8 sm:px-10">
                 <Logo />

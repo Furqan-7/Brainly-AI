@@ -2,7 +2,7 @@ import { Router, Response } from "express";
 import { prisma } from "db";
 import { MiddleWhere } from "../MiddleWhere";
 import { ChatSchema, parseTypes, searchSchema } from "../types";
-import { consumeChat } from "../lib/plans";
+import { consumeChat, refundChat } from "../lib/plans";
 import { completeAnswer, streamAnswer } from "../lib/llm";
 import { log } from "../lib/logger";
 import { displayTitle, fallbackTitle, generateTitle } from "../lib/chatTitle";
@@ -108,6 +108,7 @@ chatRouter.post("/api/chat/stream", MiddleWhere, async (req, res) => {
         }
     } catch (error) {
         log("error", "chat stream failed", { error: String(error) });
+        await refundChat(userId);
         if (!res.headersSent) return res.status(500).json({ message: "Internal Server Error", success: false });
         sendEvent(res, "error", { message: "Failed to generate a response" });
         res.end();
@@ -140,6 +141,7 @@ chatRouter.post("/api/chat", MiddleWhere, async (req, res) => {
         return res.status(200).json({ message: "Chat response generated", success: true, answer, sources, conversationId: conversation.id, title });
     } catch (error) {
         log("error", "chat failed", { error: String(error) });
+        await refundChat(userId);
         return res.status(500).json({ message: "Internal Server Error", success: false });
     }
 });

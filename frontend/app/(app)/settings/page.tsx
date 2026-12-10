@@ -274,6 +274,12 @@ export default function SettingsPage() {
                     <p className="text-[13.5px] text-on-surface-variant">
                         Files can be up to {me.plan.maxUploadMb} MB. AI answers reset every day; plain searches are unlimited.
                     </p>
+                    <Link
+                        href="/plans"
+                        className="rounded-xl flex w-fit items-center gap-2 border border-outline-variant bg-surface-container-lowest px-4 py-2.5 text-sm transition-colors hover:border-on-surface"
+                    >
+                        {pro ? "See your plan" : "See plans and upgrade"}
+                    </Link>
                 </div>
             </Section>
 

@@ -90,7 +90,6 @@ body {
    Light "fresco paper" look used only by the marketing page (app/page.tsx). */
 @theme {
   --color-lp-paper: #faf5f2;
-  --color-lp-dot: #e7ddd7;
   --color-lp-ink: #141414;
   --color-lp-button: #1e1e1e;
   --color-lp-muted: #6d6966;
@@ -119,13 +118,6 @@ body {
   --font-lp-display: var(--font-fraunces), "Iowan Old Style", Georgia, serif;
   --font-lp-body: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-lp-logo: var(--font-geist-sans), var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
-}
-
-/* the dot grid printed on the paper */
-@utility bg-lp-dots {
-  background-color: var(--color-lp-paper);
-  background-image: radial-gradient(var(--color-lp-dot) 1.15px, transparent 1.35px);
-  background-size: 7px 7px;
 }
 
 /* a soft highlight sweeping across the hero label */

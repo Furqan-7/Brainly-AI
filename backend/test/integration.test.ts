@@ -565,13 +565,42 @@ describe.skipIf(!TEST_DB)("account: email, devices, export, delete (real Postgre
         expect(row.password).toBeNull();
         expect(row.emailVerified).not.toBeNull();
         expect((await call("/api/me", { cookie: squatter.cookie })).res.status).toBe(401);
-        expect((await call("/signin", { method: "POST", body: json({ email: "owner@example.com", password: "secret12" }) })).res.status).toBe(402);
+        // The account now has no password: sign-in says to use Google instead of "incorrect password"
+        const signin = await call("/signin", { method: "POST", body: json({ email: "owner@example.com", password: "secret12" }) });
+        expect(signin.res.status).toBe(409);
+        expect((await signin.res.json()).message).toMatch(/Google or GitHub/);
 
         // A verified account keeps its password when Google is linked
         const { cookie } = await call("/signup", { method: "POST", body: json({ username: "careful", email: "careful@example.com", password: "secret12" }) });
         await prisma.user.updateMany({ where: { email: "careful@example.com" }, data: { emailVerified: new Date() } });
         await signInWithProvider({ provider: "google", providerAccountId: "g-careful", email: "careful@example.com", username: "Careful" });
         expect((await call("/api/me", { cookie })).res.status).toBe(200);
+    });
+
+    it("Google sign-in finds an account whose email was typed with capitals, instead of making a second one", async () => {
+        const { signInWithProvider } = await import("../src/config/passport");
+        await call("/signup", { method: "POST", body: json({ username: "mixed", email: "Mixed.Case@Example.com", password: "secret12" }) });
+        const original = await prisma.user.findFirstOrThrow({ where: { email: "Mixed.Case@Example.com" } });
+        await prisma.user.update({ where: { id: original.id }, data: { emailVerified: new Date() } });
+        const user = await signInWithProvider({ provider: "google", providerAccountId: "g-mixed", email: "mixed.case@example.com", username: "Mixed" });
+        expect(user.id).toBe(original.id);
+        expect(await prisma.user.count({ where: { email: { equals: "mixed.case@example.com", mode: "insensitive" } } })).toBe(1);
+    });
+
+    it("never lets requests sent at once go over the daily AI answer limit, and gives back failed ones", async () => {
+        const { consumeChat, refundChat, todayKey, PLANS } = await import("../src/lib/plans");
+        const user = await prisma.user.create({ data: { username: "chatty", email: "chatty@example.com" } });
+        const limit = PLANS.free.chatsPerDay;
+        await prisma.userUsage.create({ data: { userId: user.id, day: todayKey(), chat_count: limit - 2 } });
+
+        const results = await Promise.all(Array.from({ length: 6 }, () => consumeChat(user.id)));
+        expect(results.filter((r) => r.ok)).toHaveLength(2);
+        const count = async () => (await prisma.userUsage.findUniqueOrThrow({ where: { userId_day: { userId: user.id, day: todayKey() } } })).chat_count;
+        expect(await count()).toBe(limit);
+
+        await refundChat(user.id);
+        expect(await count()).toBe(limit - 1);
+        expect((await consumeChat(user.id)).ok).toBe(true);
     });
 
     it("deletes the account and everything in it after confirming", async () => {

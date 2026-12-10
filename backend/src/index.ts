@@ -20,6 +20,18 @@ import { mcpRouter } from "./routes/mcp";
 import { startWorker } from "./worker";
 
 export const app: Express = express();
+app.disable("x-powered-by");
+
+/** Settings the API can't run safely without; checked before it starts listening. */
+export function configProblems(env = process.env): string[] {
+    const problems: string[] = [];
+    const secret = env.JWT_TOKEN ?? "";
+    if (!secret) problems.push("JWT_TOKEN is not set");
+    else if (env.NODE_ENV === "production" && (secret.length < 32 || secret.startsWith("change-me")))
+        problems.push("JWT_TOKEN must be a long random string (32+ characters) in production");
+    if (!env.DATABASE_URL) problems.push("DATABASE_URL is not set");
+    return problems;
+}
 
 // Number of proxies in front of the API (e.g. 2 for Vercel's /backend proxy + Render's load balancer),
 // so rate limiting sees the visitor's IP instead of the proxy's.
@@ -30,6 +42,13 @@ const allowedOrigins = (process.env.CLIENT_URL ?? "http://localhost:3000").split
 const EXTENSION_ORIGIN = /^(chrome-extension|moz-extension|safari-web-extension):\/\//;
 
 app.use(requestLogger);
+app.use((_req, res, next) => {
+    // Files and thumbnails are served through the web app's own address, so never let a browser
+    // guess a different content type for them
+    res.set("X-Content-Type-Options", "nosniff");
+    res.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    next();
+});
 app.use(cors({
     // Cookies need an explicit origin (not "*"). Requests without an Origin (curl, the
     // browser extension's background worker) are allowed and authenticate with a Bearer token.
@@ -79,6 +98,11 @@ app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
 });
 
 if (require.main === module) {
+    const problems = configProblems();
+    if (problems.length) {
+        log("error", "refusing to start", { problems });
+        process.exit(1);
+    }
     const port = Number(process.env.PORT ?? 3001);
     ensureUploadDirs()
         .then(() => {

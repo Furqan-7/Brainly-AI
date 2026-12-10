@@ -4,7 +4,7 @@ import { Logo } from "./components/landing/ui";
 
 export default function NotFound() {
     return (
-        <div className="grid min-h-svh w-full flex-1 bg-lp-dots px-6 py-8 text-on-surface sm:px-10">
+        <div className="grid min-h-svh w-full flex-1 bg-lp-paper px-6 py-8 text-on-surface sm:px-10">
             <Logo />
             <div className="mx-auto grid max-w-[1000px] items-center gap-10 py-12 md:grid-cols-[1fr_1.1fr]">
                 <div className="grid gap-5">

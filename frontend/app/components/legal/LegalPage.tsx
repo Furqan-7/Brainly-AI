@@ -57,7 +57,7 @@ export function LegalPage({
     children: React.ReactNode;
 }) {
     return (
-        <div data-landing className="min-h-screen w-full flex-1 bg-lp-dots font-lp-body text-base text-lp-ink [color-scheme:light]">
+        <div data-landing className="min-h-screen w-full flex-1 bg-lp-paper font-lp-body text-base text-lp-ink [color-scheme:light]">
             <header className="border-b border-lp-rule">
                 <Wrap className="flex items-center justify-between gap-4 py-5">
                     <Logo />
