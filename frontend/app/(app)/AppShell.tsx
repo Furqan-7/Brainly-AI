@@ -603,7 +603,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     return (
         <ShellContext.Provider value={{ me, refreshMe: refresh, collections, reloadCollections, counts, reloadCounts, openAddContent, chats, reloadChats, setDecor }}>
-            <div className="ui-zoom-75 isolate min-h-[calc(100svh/var(--ui-zoom,1))] w-full flex-1 bg-lp-dots text-on-surface">
+            {/* Chat sits on the plain paper colour; the dot grid there competes with the text */}
+            <div className={`ui-zoom-75 isolate min-h-[calc(100svh/var(--ui-zoom,1))] w-full flex-1 text-on-surface ${pathname === "/chat" ? "bg-lp-paper" : "bg-lp-dots"}`}>
                 {/* Faint collage art at the right edge during a chat (wide screens only, behind everything) */}
                 <AnimatePresence>
                     {decor && pathname === "/chat" && (
