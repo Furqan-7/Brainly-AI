@@ -21,6 +21,22 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/preview": ["./node_modules/@sparticuz/chromium/bin/**/*"],
   },
+  // Basic hardening for every page: no framing by other sites (stops clickjacking; our own PDF
+  // viewer is same-origin), no content-type guessing, and only the microphone (voice notes).
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=(self)" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [
       { source: "/backend/:path*", destination: `${BACKEND_URL}/:path*` },

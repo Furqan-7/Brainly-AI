@@ -11,8 +11,10 @@ for (const [addr, prefix] of [
     ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16],
     ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3],
 ] as const) blocked.addSubnet(addr, prefix, "ipv4");
-for (const [addr, prefix] of [["::", 128], ["::1", 128], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]] as const)
-    blocked.addSubnet(addr, prefix, "ipv6");
+// (::ffff:0:0/96, IPv4-mapped, is checked against the IPv4 list above by BlockList itself)
+for (const [addr, prefix] of [
+    ["::", 96], ["::1", 128], ["64:ff9b::", 96], ["64:ff9b:1::", 48], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8],
+] as const) blocked.addSubnet(addr, prefix, "ipv6");
 
 export function isBlockedAddress(ip: string): boolean {
     const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
@@ -68,6 +70,17 @@ export async function assertPublicUrl(url: string): Promise<URL> {
     return parsed;
 }
 
+/**
+ * Checks each redirect before it is followed. Hostnames are checked when they're looked up, but
+ * Node connects to an IP address directly without a lookup, so a public page redirecting to
+ * http://127.0.0.1 or http://169.254.169.254 would otherwise get through.
+ */
+export function checkRedirect(options: { protocol?: string | null; hostname?: string | null; href?: string }) {
+    const host = (options.hostname ?? "").replace(/^\[|\]$/g, "");
+    if (options.protocol && !["http:", "https:"].includes(options.protocol)) throw new UnsafeUrlError("Only http(s) URLs are allowed");
+    if (net.isIP(host) && isBlockedAddress(host)) throw new UnsafeUrlError("This address is not allowed");
+}
+
 /** GET a user-supplied URL with SSRF protection, a timeout and a response size cap. */
 export async function safeGet<T = any>(url: string, config: AxiosRequestConfig = {}): Promise<AxiosResponse<T>> {
     const parsed = assertSafeUrlShape(url);
@@ -79,6 +92,10 @@ export async function safeGet<T = any>(url: string, config: AxiosRequestConfig =
         maxRedirects: 5,
         ...(usingProxy ? {} : { httpAgent, httpsAgent }),
         ...config,
+        beforeRedirect: (options: Record<string, any>, response: { headers: Record<string, unknown> }) => {
+            checkRedirect(options);
+            config.beforeRedirect?.(options, response as any);
+        },
         headers: { "User-Agent": "Mozilla/5.0 (compatible; BrainlyBot/1.0)", ...(config.headers ?? {}) },
     });
 }

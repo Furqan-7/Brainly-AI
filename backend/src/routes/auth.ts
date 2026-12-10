@@ -100,6 +100,10 @@ authRouter.post("/signup", authLimiter, async (req, res) => {
         setAuthCookie(req, res, signToken(user.id, user.username, { tokenVersion: user.tokenVersion }));
         return res.status(200).json({ message: "User created successfully", username: user.username, id: user.id, success: true });
     } catch (e) {
+        // Two sign-ups with the same email at once: the database keeps only one
+        if ((e as { code?: string })?.code === "P2002") {
+            return res.status(400).json({ message: "User already exists with this email", success: false });
+        }
         log("error", "signup failed", { error: e instanceof Error ? e.message : String(e) });
         return res.status(500).json({ message: "Internal Server Error", success: false });
     }
@@ -117,8 +121,14 @@ authRouter.post("/signin", authLimiter, async (req, res) => {
         if (!user) {
             return res.status(400).json({ message: "Invalid user", success: false });
         }
-        // OAuth-only accounts have no password
-        if (!user.password || !(await bcrypt.compare(password, user.password))) {
+        // Accounts made with Google / GitHub have no password until the user sets one
+        if (!user.password) {
+            return res.status(409).json({
+                message: "This account signs in with Google or GitHub. Use that button, or choose a password with “Forgot password?”.",
+                success: false,
+            });
+        }
+        if (!(await bcrypt.compare(password, user.password))) {
             return res.status(402).json({ message: "Incorrect Password", success: false });
         }
 

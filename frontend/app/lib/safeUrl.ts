@@ -27,8 +27,15 @@ export function isPrivateIp(ip: string): boolean {
     const v6 = ip.toLowerCase().replace(/^\[|\]$/g, "");
     const mapped = v6.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
     if (mapped) return isPrivateIp(mapped[1]);
+    // URLs write IPv4-mapped addresses in hex: http://[::ffff:127.0.0.1] becomes [::ffff:7f00:1]
+    const mappedHex = v6.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (mappedHex) {
+        const n = (parseInt(mappedHex[1], 16) << 16) | parseInt(mappedHex[2], 16);
+        return isPrivateIp([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join("."));
+    }
     return (
         v6 === "::" || v6 === "::1" ||
+        /^::[0-9a-f]{1,4}(:[0-9a-f]{1,4})?$/.test(v6) || // ::/96, IPv4-compatible (deprecated)
         /^f[cd]/.test(v6) ||            // fc00::/7 unique local
         /^fe[89ab]/.test(v6) ||         // fe80::/10 link-local
         /^ff/.test(v6) ||               // multicast
