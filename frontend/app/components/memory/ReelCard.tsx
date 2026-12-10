@@ -40,7 +40,7 @@ export function ReelCard({ memory }: { memory: Memory }) {
                         className="size-full object-cover transition-transform duration-500 group-hover/memory:scale-[1.03]"
                     />
                 ) : (
-                    <span className="grid size-full place-items-center bg-[radial-gradient(rgb(20_20_20/0.18)_1px,transparent_1.4px)] bg-[length:6px_6px]">
+                    <span className="grid size-full place-items-center">
                         <Icon className="size-10 text-on-surface/40" />
                     </span>
                 )}
