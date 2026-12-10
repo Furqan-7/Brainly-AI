@@ -79,11 +79,22 @@ model Memories {
   reviewInterval Int       @default(1)
   chunks      Chunks[]
   collections Collection[]
+  thumbnail   Thumbnail?
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([userId, source_url])
   @@index([status, nextAttemptAt])
+}
+
+// Our copy of a reel or TikTok thumbnail (their CDN links expire, and Instagram's can't be shown
+// on other sites). Kept in the database so it survives hosts whose disk is wiped on each deploy.
+model Thumbnail {
+  memoryId  Int      @id
+  data      Bytes
+  mime      String
+  createdAt DateTime @default(now())
+  memory    Memories @relation(fields: [memoryId], references: [id], onDelete: Cascade)
 }
 
 model Collection {

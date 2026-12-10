@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Memory } from "../../types/memory";
 import { TYPE_META } from "./typeMeta";
 import { thumbnailSrc } from "../../services/api";
@@ -11,8 +11,20 @@ export function ReelCard({ memory }: { memory: Memory }) {
     const meta = memory.metadata ?? {};
     const { icon: Icon } = TYPE_META[memory.type];
     // Served from our own copy; falls back to the icon if there isn't one
-    const thumb = thumbnailSrc(memory.id, memory.type, meta.thumbnail_url);
+    const base = thumbnailSrc(memory.id, memory.type, meta.thumbnail_url);
+    // A video without a copy yet gets one in the background within seconds, so look once more
+    const [attempt, setAttempt] = useState(0);
     const [thumbFailed, setThumbFailed] = useState(false);
+    const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => { if (retryTimer.current) clearTimeout(retryTimer.current); }, []);
+    const thumb = base && attempt > 0 ? `${base}?retry=${attempt}` : base;
+    const onThumbError = () => {
+        setThumbFailed(true);
+        if (attempt === 0) retryTimer.current = setTimeout(() => {
+            setAttempt(1);
+            setThumbFailed(false);
+        }, 6000);
+    };
 
     return (
         <>
@@ -24,7 +36,7 @@ export function ReelCard({ memory }: { memory: Memory }) {
                         alt=""
                         loading="lazy"
                         referrerPolicy="no-referrer"
-                        onError={() => setThumbFailed(true)}
+                        onError={onThumbError}
                         className="size-full object-cover transition-transform duration-500 group-hover/memory:scale-[1.03]"
                     />
                 ) : (

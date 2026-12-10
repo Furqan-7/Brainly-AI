@@ -130,6 +130,28 @@ describe.skipIf(!TEST_DB)("integration (real Postgres)", () => {
         expect(body.results[0].memoryId).toBe(reelId);
     });
 
+    it("serves a reel's thumbnail from the database, only to its owner", async () => {
+        const url = `${base}/api/thumbnails/${reelId}`;
+        await prisma.thumbnail.deleteMany({ where: { memoryId: reelId } });
+        expect((await fetch(url, { headers: auth })).status).toBe(404);
+
+        await prisma.thumbnail.create({ data: { memoryId: reelId, data: new Uint8Array([137, 80, 78, 71]), mime: "image/png" } });
+        const res = await fetch(url, { headers: auth });
+        expect(res.status).toBe(200);
+        expect(res.headers.get("content-type")).toBe("image/png");
+        expect(res.headers.get("cache-control")).toContain("max-age=604800");
+        expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([137, 80, 78, 71]);
+
+        // Node's fetch adds "Cache-Control: no-cache" to conditional requests; browsers don't
+        const { request } = await import("node:http");
+        const again = await new Promise<number>((resolve, reject) => {
+            request(url, { headers: { ...auth, "If-None-Match": res.headers.get("etag")! } }, (r) => { r.resume(); resolve(r.statusCode!); })
+                .on("error", reject).end();
+        });
+        expect(again).toBe(304);
+        expect((await fetch(url)).status).not.toBe(200);
+    });
+
     it("applies type filters parsed from the question, falling back when they match nothing", async () => {
         const { searchWithFallback } = await import("../src/rag");
         const reels = await searchWithFallback(userId, "my reels about cooking", {});

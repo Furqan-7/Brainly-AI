@@ -1,6 +1,6 @@
 import { prisma } from "db";
 import { safeGet } from "../lib/safeFetch";
-import { persistBuffer, deleteStoredFile } from "../lib/storage";
+import { deleteStoredFile, openStoredFile } from "../lib/storage";
 import { fetchReelPage } from "./reel";
 import { fetchTikTokOembed } from "./tiktok";
 
@@ -8,14 +8,22 @@ import { fetchTikTokOembed } from "./tiktok";
  * Instagram and TikTok thumbnails can't be shown straight from their CDNs: the links are signed
  * and expire within days, and Instagram's CDN sends `Cross-Origin-Resource-Policy: same-origin`,
  * which stops browsers from drawing them on any other site. So we keep our own copy and serve it.
+ *
+ * The copy lives in the database (the Thumbnail table), not on disk: hosts such as Render wipe
+ * the disk on every deploy and restart, which left reels pointing at copies that were gone.
  */
 export const STORED_THUMBNAIL_TYPES = new Set(["reel", "tiktok"]);
 
-const MAX_THUMBNAIL_BYTES = 5 * 1024 * 1024;
+export interface ThumbnailImage {
+    data: Buffer;
+    mime: string;
+}
+
+const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 8_000;
 /** After a failed backfill, wait this long before asking Instagram / TikTok again */
-const RETRY_AFTER_MS = 24 * 60 * 60 * 1000;
-const EXT: Record<string, string> = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif", "image/avif": ".avif", "image/heic": ".heic" };
+const RETRY_AFTER_MS = 6 * 60 * 60 * 1000;
+const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
 
 /**
  * When a signed CDN link stops working, read from its own query string: Instagram/Facebook put a
@@ -32,8 +40,8 @@ export function cdnLinkExpiry(url: string): number | null {
     return null;
 }
 
-/** Downloads an image and stores it; returns the stored file_path, or null if it isn't an image. */
-export async function saveThumbnail(imageUrl: string | null | undefined): Promise<string | null> {
+/** Downloads an image; null when there's no link, it has expired, or the answer isn't an image. */
+export async function downloadThumbnail(imageUrl: string | null | undefined): Promise<ThumbnailImage | null> {
     if (!imageUrl) return null;
     const expiry = cdnLinkExpiry(imageUrl);
     if (expiry !== null && expiry < Date.now()) return null; // no point asking for a dead link
@@ -45,12 +53,63 @@ export async function saveThumbnail(imageUrl: string | null | undefined): Promis
             headers: { Accept: "image/avif,image/webp,image/*,*/*;q=0.8" },
         });
         const mime = String(res.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
-        if (!mime.startsWith("image/")) return null;
+        // SVG could carry script, and anything else isn't a picture we can show
+        if (!IMAGE_TYPES.has(mime)) return null;
         const data = Buffer.from(res.data);
-        if (data.length === 0) return null;
-        return await persistBuffer(data, EXT[mime] ?? ".jpg", mime, "thumbnails");
+        return data.length > 0 ? { data, mime } : null;
     } catch (error) {
-        console.log("Could not save thumbnail " + (error instanceof Error ? error.message : error));
+        console.log("Could not download thumbnail " + (error instanceof Error ? error.message : error));
+        return null;
+    }
+}
+
+/** Keeps the image as this memory's thumbnail (replacing any earlier one). */
+export async function storeThumbnail(memoryId: number, image: ThumbnailImage) {
+    const data = new Uint8Array(image.data);
+    await prisma.thumbnail.upsert({
+        where: { memoryId },
+        create: { memoryId, data, mime: image.mime },
+        update: { data, mime: image.mime },
+    });
+}
+
+/**
+ * Keeps a thumbnail when the memory has none yet, trying each link in turn. True when it has one
+ * afterwards. Never throws: a missing picture shouldn't fail the save.
+ */
+export async function captureThumbnail(memoryId: number, imageUrls: (string | null | undefined)[]): Promise<boolean> {
+    try {
+        if (await prisma.thumbnail.findUnique({ where: { memoryId }, select: { memoryId: true } })) return true;
+        for (const url of imageUrls) {
+            const image = await downloadThumbnail(url);
+            if (!image) continue;
+            await storeThumbnail(memoryId, image);
+            return true;
+        }
+    } catch (error) {
+        console.log("Could not keep thumbnail " + (error instanceof Error ? error.message : error));
+    }
+    return false;
+}
+
+/** Reads a copy saved on disk / S3 by earlier versions; null when it's gone. */
+async function readLegacyFile(filePath: unknown): Promise<ThumbnailImage | null> {
+    if (typeof filePath !== "string" || !filePath) return null;
+    try {
+        const stream = await openStoredFile(filePath);
+        const parts: Buffer[] = [];
+        let size = 0;
+        for await (const part of stream) {
+            const buf = Buffer.isBuffer(part) ? part : Buffer.from(part);
+            size += buf.length;
+            if (size > MAX_THUMBNAIL_BYTES) return null;
+            parts.push(buf);
+        }
+        const data = Buffer.concat(parts);
+        const ext = filePath.split(".").pop()?.toLowerCase();
+        const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : ext === "gif" ? "image/gif" : ext === "avif" ? "image/avif" : "image/jpeg";
+        return data.length > 0 ? { data, mime } : null;
+    } catch {
         return null;
     }
 }
@@ -63,15 +122,20 @@ export async function freshThumbnailUrl(type: string, sourceUrl: string | null):
     return null;
 }
 
+/** Instagram's own image link for a post (it redirects to the CDN), used when its page gives none. */
+export function instagramMediaUrl(sourceUrl: string | null): string | null {
+    const code = sourceUrl?.match(/instagram\.com\/(?:[\w.]+\/)?(?:reels?|p|tv)\/([\w-]+)/i)?.[1];
+    return code ? `https://www.instagram.com/p/${code}/media/?size=l` : null;
+}
+
 // ─── Backfill for videos saved before copies were kept ──────────────────────────────────────
 
 const queued = new Set<number>();
 const queue: number[] = [];
 let running = false;
 
-/** True when this memory may be backfilled now (not tried and failed within the last day). */
+/** True when a memory without a copy may be backfilled now (not tried and failed recently). */
 export function shouldBackfill(meta: Record<string, unknown>): boolean {
-    if (meta.thumbnail_file) return false;
     const failedAt = typeof meta.thumbnail_failed_at === "string" ? Date.parse(meta.thumbnail_failed_at) : NaN;
     return !(failedAt && Date.now() - failedAt < RETRY_AFTER_MS);
 }
@@ -105,27 +169,36 @@ async function drain() {
 }
 
 async function backfillOne(id: number) {
-    const memory = await prisma.memories.findUnique({ where: { id }, select: { type: true, source_url: true, metadata: true } });
-    if (!memory || !STORED_THUMBNAIL_TYPES.has(memory.type)) return;
+    const memory = await prisma.memories.findUnique({
+        where: { id },
+        select: { type: true, source_url: true, metadata: true, thumbnail: { select: { memoryId: true } } },
+    });
+    if (!memory || memory.thumbnail || !STORED_THUMBNAIL_TYPES.has(memory.type)) return;
     const meta = (memory.metadata ?? {}) as Record<string, any>;
     if (!shouldBackfill(meta)) return;
 
-    // The saved CDN link may still work; if not, ask the source for a fresh one
-    const file = (await saveThumbnail(meta.thumbnail_url)) ?? (await saveThumbnail(await freshThumbnailUrl(memory.type, memory.source_url)));
+    // A copy an earlier version saved on disk / S3, if it's still there; then the CDN link saved
+    // at ingest; then a fresh link from the source
+    const legacyFile = typeof meta.thumbnail_file === "string" ? meta.thumbnail_file : null;
+    let image = await readLegacyFile(legacyFile);
+    if (!image) image = await downloadThumbnail(meta.thumbnail_url);
+    if (!image) image = await downloadThumbnail(await freshThumbnailUrl(memory.type, memory.source_url));
+    if (!image && memory.type === "reel") image = await downloadThumbnail(instagramMediaUrl(memory.source_url));
+
+    // Memory deleted meanwhile: nothing to keep
+    const latest = await prisma.memories.findUnique({ where: { id }, select: { metadata: true } });
+    if (!latest) return;
+    if (image) await storeThumbnail(id, image);
 
     // Merge into the latest metadata so an edit made meanwhile isn't lost
-    const latest = await prisma.memories.findUnique({ where: { id }, select: { metadata: true } });
-    if (!latest) {
-        await deleteStoredFile(file);
-        return;
+    const latestMeta = { ...((latest.metadata ?? {}) as Record<string, any>) };
+    if (image) {
+        delete latestMeta.thumbnail_file;
+        delete latestMeta.thumbnail_failed_at;
+    } else {
+        latestMeta.thumbnail_failed_at = new Date().toISOString();
     }
-    const latestMeta = (latest.metadata ?? {}) as Record<string, any>;
-    if (latestMeta.thumbnail_file) {
-        await deleteStoredFile(file);
-        return;
-    }
-    const next = file
-        ? { ...latestMeta, thumbnail_file: file, thumbnail_failed_at: undefined }
-        : { ...latestMeta, thumbnail_failed_at: new Date().toISOString() };
-    await prisma.memories.update({ where: { id }, data: { metadata: JSON.parse(JSON.stringify(next)) } });
+    await prisma.memories.update({ where: { id }, data: { metadata: latestMeta } });
+    // The copy is in the database now, so the old file isn't needed
+    if (image && legacyFile) await deleteStoredFile(legacyFile);
 }
