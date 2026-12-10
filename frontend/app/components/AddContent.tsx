@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { motion } from "motion/react";
 import axios from "axios";
 import {
@@ -355,6 +356,7 @@ export default function AddContent({
     const [saves, setSaves] = useState<Record<string, SaveState>>({});
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState("");
+    const [limitHit, setLimitHit] = useState(false);
     const [saveAgain, setSaveAgain] = useState(false);
     const [includeDuplicates, setIncludeDuplicates] = useState(false);
     const [dragOver, setDragOver] = useState(false);
@@ -473,6 +475,7 @@ export default function AddContent({
         if (saving || recorder.recording || !toSave.length) return;
         setSaving(true);
         setMessage("");
+        setLimitHit(false);
         let savedAny = false;
         let allDone = true;
         for (const item of toSave) {
@@ -501,7 +504,10 @@ export default function AddContent({
                     setSaves((s) => ({ ...s, [item.key]: { state: "failed", message: msg } }));
                     setMessage(msg);
                     // Over the plan's limit: the rest would fail the same way
-                    if (axios.isAxiosError(err) && err.response?.status === 402) break;
+                    if (axios.isAxiosError(err) && err.response?.status === 402) {
+                        setLimitHit(true);
+                        break;
+                    }
                 }
             }
         }
@@ -785,7 +791,16 @@ export default function AddContent({
                         </div>
                     )}
 
-                    {message && <p className="mt-3 text-[12.5px] text-error">{message}</p>}
+                    {message && (
+                        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-error">
+                            {message}
+                            {limitHit && (
+                                <Link href="/plans" onClick={close} className="font-medium text-on-surface underline underline-offset-2 hover:no-underline">
+                                    See plans
+                                </Link>
+                            )}
+                        </p>
+                    )}
                 </div>
 
                 {/* Footer */}

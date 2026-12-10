@@ -10,6 +10,29 @@ const __dir = dirname(__filename);
 // (Cross-site cookies are blocked by Safari and often Chrome, which logged users straight out.)
 const BACKEND_URL = (process.env.BACKEND_URL ?? process.env.NEXT_PUBLIC_API ?? "http://localhost:3001").replace(/\/+$/, "");
 
+const isDev = process.env.NODE_ENV !== "production";
+
+// What the app's pages may load. Scripts, styles and data only come from this site; the only
+// outside frames are the YouTube / Instagram / TikTok players in the chat source viewer; images
+// can come from any https site because saved links show their own preview pictures.
+// 'unsafe-inline' scripts are needed by Next's inline page data (a nonce would turn off static
+// pages); dev mode also needs eval and a websocket for hot reload.
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob:",
+  "font-src 'self' data:",
+  `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
+  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://www.instagram.com https://www.tiktok.com",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   turbopack: {
     root: resolve(__dir, ".."),
@@ -34,6 +57,13 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=(self)" },
         ],
+      },
+      {
+        // The full policy goes on pages only. Files from the API (/backend: PDFs, audio,
+        // thumbnails) and /api routes keep just the framing rule above, so Chrome's PDF viewer
+        // still opens saved PDFs.
+        source: "/((?!backend/|api/).*)",
+        headers: [{ key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY }],
       },
     ];
   },

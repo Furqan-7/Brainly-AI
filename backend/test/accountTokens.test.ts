@@ -25,6 +25,16 @@ describe("sign-in tokens", () => {
     });
 });
 
+describe("OAuth hand-off", () => {
+    it("works once, so a copied or replayed link can't sign in again", () => {
+        const token = auth.signHandoffToken(7, "ana");
+        expect(auth.verifyHandoffToken(token)).toEqual({ userId: 7, username: "ana" });
+        expect(auth.verifyHandoffToken(token)).toBeNull();
+        // Each sign-in gets its own token
+        expect(auth.verifyHandoffToken(auth.signHandoffToken(7, "ana"))).toEqual({ userId: 7, username: "ana" });
+    });
+});
+
 describe("password reset links", () => {
     const user = { id: 7, password: "$2b$10$oldhash" };
 

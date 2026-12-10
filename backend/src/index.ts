@@ -33,6 +33,18 @@ export function configProblems(env = process.env): string[] {
     return problems;
 }
 
+/** Settings that work but are probably wrong; logged at startup. */
+export function configWarnings(env = process.env): string[] {
+    const warnings: string[] = [];
+    // Render sets RENDER=true. Behind Vercel's /backend proxy plus Render's load balancer the
+    // visitor is two proxies away; trusting only one makes every visitor look like Vercel.
+    if (env.RENDER && Number(env.TRUST_PROXY ?? 1) < 2)
+        warnings.push("TRUST_PROXY should be 2 on Render behind the web app's /backend proxy, or all visitors share one rate limit");
+    if (env.NODE_ENV === "production" && !env.S3_BUCKET)
+        warnings.push("S3_BUCKET is not set: uploads are kept on local disk, which hosts such as Render wipe on every deploy");
+    return warnings;
+}
+
 // Number of proxies in front of the API (e.g. 2 for Vercel's /backend proxy + Render's load balancer),
 // so rate limiting sees the visitor's IP instead of the proxy's.
 app.set("trust proxy", Number(process.env.TRUST_PROXY ?? 1));
@@ -103,6 +115,7 @@ if (require.main === module) {
         log("error", "refusing to start", { problems });
         process.exit(1);
     }
+    for (const warning of configWarnings()) log("warn", "config", { warning });
     const port = Number(process.env.PORT ?? 3001);
     ensureUploadDirs()
         .then(() => {

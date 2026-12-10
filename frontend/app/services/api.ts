@@ -109,6 +109,11 @@ export async function signOutEverywhere(): Promise<void> {
 /** Downloads a ZIP of everything saved (a plain link, so the browser streams it to disk). */
 export const EXPORT_URL = `${API_BASE}/api/account/export`;
 
+/** "Upgrade to Pro" before payments open: joins the list to be emailed when Pro launches. */
+export async function registerProInterest(billing: "month" | "year"): Promise<void> {
+    await api.post("/api/account/pro-interest", { billing });
+}
+
 export async function deleteAccount(confirm: string, password?: string): Promise<void> {
     await api.delete("/api/account", { data: { confirm, password } });
 }
@@ -314,8 +319,10 @@ export async function streamChat(
 
     if (!res.ok || !res.body) {
         const body = await res.json().catch(() => ({}));
-        const error = new Error(body.message ?? "Failed to generate AI response.") as Error & { status?: number };
+        const error = new Error(body.message ?? "Failed to generate AI response.") as Error & { status?: number; upgrade?: boolean };
         error.status = res.status;
+        // Today's AI answers are used up: the chat offers the plans page
+        error.upgrade = body.upgrade === true;
         throw error;
     }
 

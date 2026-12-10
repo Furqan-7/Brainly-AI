@@ -11,6 +11,12 @@ import { TMP_UPLOAD_DIR } from "../lib/storage";
 const run = promisify(execFile);
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024; // Groq Whisper upload limit
 const YTDLP = process.env.YTDLP_PATH ?? "yt-dlp";
+/**
+ * Only yt-dlp's site extractors (YouTube, Instagram, TikTok…), never its "generic" one, which
+ * would fetch any web page it's given and follow that page's redirects past our address checks.
+ * No config files either, so nothing on the server can change what it fetches.
+ */
+export const YTDLP_SAFE_ARGS = ["--ignore-config", "--ies", "default,-generic"];
 
 /** Speech-to-text for a local audio/video file via Groq Whisper. Returns "" on failure. */
 export async function transcribeFile(filePath: string): Promise<string> {
@@ -67,6 +73,7 @@ async function downloadAudio(pageUrl: string): Promise<string | null> {
     const base = path.join(TMP_UPLOAD_DIR, `audio-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
     try {
         await run(YTDLP, [
+            ...YTDLP_SAFE_ARGS,
             "-f", "ba[filesize<25M]/ba/b[filesize<25M]/b",
             "--max-filesize", "25M",
             "--no-playlist",
@@ -116,7 +123,7 @@ export async function videoDuration(pageUrl: string): Promise<number | null> {
     if (!(await hasYtDlp())) return null;
     try {
         await assertPublicUrl(pageUrl);
-        const { stdout } = await run(YTDLP, ["--print", "duration", "--no-playlist", "--skip-download", "--", pageUrl], { timeout: 30000 });
+        const { stdout } = await run(YTDLP, [...YTDLP_SAFE_ARGS, "--print", "duration", "--no-playlist", "--skip-download", "--", pageUrl], { timeout: 30000 });
         const seconds = Number(stdout.trim());
         return Number.isFinite(seconds) ? seconds : null;
     } catch {

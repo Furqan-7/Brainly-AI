@@ -4,22 +4,29 @@ import { MEMORY_TYPES } from "./lib/searchFilters";
 export const signupSchema = z.object({
     username: z.string().min(3).max(20),
     email: z.string().email(),
-    password: z.string().min(6),
+    // New passwords need 8 characters; bcrypt reads at most 72 bytes, so cap the length
+    password: z.string().min(8).max(200),
 });
 
 export const signinSchema = z.object({
     email: z.string().email(),
-    password: z.string().min(6),
+    // Accounts made before the 8-character rule may have shorter passwords
+    password: z.string().min(1).max(200),
 });
 
 export const forgotPasswordSchema = z.object({ email: z.string().trim().email() });
 
 export const resetPasswordSchema = z.object({
     token: z.string().min(20).max(2000),
-    password: z.string().min(6).max(200),
+    password: z.string().min(8).max(200),
 });
 
 export const verifyEmailSchema = z.object({ token: z.string().min(20).max(2000) });
+
+/** "Upgrade to Pro" before payments open */
+export const proInterestSchema = z.object({
+    billing: z.enum(["month", "year"]),
+});
 
 export const deleteAccountSchema = z.object({
     /** The account's email, typed out to confirm */

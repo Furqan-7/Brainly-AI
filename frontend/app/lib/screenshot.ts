@@ -1,6 +1,6 @@
 import type { Browser } from "puppeteer-core";
 import { existsSync } from "node:fs";
-import { isPublicHost } from "./safeUrl";
+import { isPrivateIp, isPublicHost } from "./safeUrl";
 
 /** Viewport the site is rendered at (a typical laptop), and the scale the image is saved at. */
 const VIEWPORT = { width: 1280, height: 800 };
@@ -65,17 +65,30 @@ export async function screenshotSite(url: URL): Promise<Uint8Array> {
             isPublicHost(u.hostname).then((ok) => (ok ? req.continue() : req.abort("addressunreachable"))).catch(() => undefined);
         });
 
+        // The check above runs before Chrome connects, and Chrome looks the name up again itself, so
+        // a site could answer our lookup with a public address and Chrome's with a private one (DNS
+        // rebinding). Every response says which address it really came from: if any was private,
+        // nothing is captured.
+        let reachedPrivate = false;
+        page.on("response", (res) => {
+            const ip = res.remoteAddress()?.ip?.replace(/^\[|\]$/g, "");
+            if (ip && isPrivateIp(ip)) reachedPrivate = true;
+        });
+
         // Most sites settle within a few seconds; ones that never go quiet are captured as they are
         await page.goto(url.href, { waitUntil: "networkidle2", timeout: 12_000 }).catch((err: Error) => {
             if (!/timeout/i.test(err.message)) throw err;
         });
         await new Promise((r) => setTimeout(r, 400)); // let entrance animations land
+        if (reachedPrivate) throw new Error("The page loaded something from a private address");
 
-        return await page.screenshot({
+        const image = await page.screenshot({
             type: "jpeg",
             quality: 72,
             clip: { x: 0, y: 0, ...VIEWPORT, scale: IMAGE_SCALE },
         });
+        if (reachedPrivate) throw new Error("The page loaded something from a private address");
+        return image;
     } finally {
         const cdp = await page.createCDPSession().catch(() => null);
         await cdp?.send("Network.clearBrowserCookies").catch(() => undefined);

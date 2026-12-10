@@ -61,19 +61,21 @@ export function parsePublicUrl(raw: string | null): URL | null {
     return url;
 }
 
-const hostVerdicts = new Map<string, Promise<boolean>>();
+const hostVerdicts = new Map<string, { verdict: Promise<boolean>; at: number }>();
+/** How long a host's answer is trusted before it's looked up again */
+const VERDICT_TTL_MS = 60_000;
 
-/** Resolves a hostname and checks every address it points to is public. Cached per process. */
+/** Resolves a hostname and checks every address it points to is public. Cached for a minute. */
 export function isPublicHost(hostname: string): Promise<boolean> {
     const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
     if (isIP(host)) return Promise.resolve(!isPrivateIp(host));
-    let verdict = hostVerdicts.get(host);
-    if (!verdict) {
-        verdict = lookup(host, { all: true })
-            .then((addrs) => addrs.length > 0 && addrs.every((a) => !isPrivateIp(a.address)))
-            .catch(() => false);
-        hostVerdicts.set(host, verdict);
-        if (hostVerdicts.size > 2000) hostVerdicts.delete(hostVerdicts.keys().next().value!);
-    }
+    const cached = hostVerdicts.get(host);
+    if (cached && Date.now() - cached.at < VERDICT_TTL_MS) return cached.verdict;
+    const verdict = lookup(host, { all: true })
+        .then((addrs) => addrs.length > 0 && addrs.every((a) => !isPrivateIp(a.address)))
+        .catch(() => false);
+    hostVerdicts.delete(host);
+    hostVerdicts.set(host, { verdict, at: Date.now() });
+    if (hostVerdicts.size > 2000) hostVerdicts.delete(hostVerdicts.keys().next().value!);
     return verdict;
 }

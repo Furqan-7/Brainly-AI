@@ -172,13 +172,21 @@ export function clearAuthCookie(req: Request, res: Response) {
  * session cookie on its own domain through the /backend proxy.
  */
 export function signHandoffToken(userId: number, username: string): string {
-    return jwt.sign({ userId, username, purpose: "oauth-handoff" }, process.env.JWT_TOKEN as string, { expiresIn: "60s" });
+    return jwt.sign({ userId, username, purpose: "oauth-handoff" }, process.env.JWT_TOKEN as string, { expiresIn: "60s", jwtid: crypto.randomUUID() });
 }
 
+/** Hand-off tokens already traded for a session, until they expire anyway (one API instance). */
+const usedHandoffs = new Map<string, number>();
+
+/** Checks a hand-off token and uses it up, so a copied or replayed link can't sign anyone in again. */
 export function verifyHandoffToken(token: string): { userId: number; username: string } | null {
     try {
         const decoded = jwt.verify(token, process.env.JWT_TOKEN as string);
         if (typeof decoded !== "object" || decoded.purpose !== "oauth-handoff" || typeof decoded.userId !== "number") return null;
+        if (!decoded.jti || usedHandoffs.has(decoded.jti)) return null;
+        const now = Date.now();
+        for (const [id, expires] of usedHandoffs) if (expires < now) usedHandoffs.delete(id);
+        usedHandoffs.set(decoded.jti, (decoded.exp ?? 0) * 1000);
         return { userId: decoded.userId, username: String(decoded.username ?? "") };
     } catch {
         return null;
