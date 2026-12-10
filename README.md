@@ -220,14 +220,21 @@ Bump `version` in `extension/manifest.json` before each upload. The extension ta
 <details>
 <summary><b>Connect an AI assistant (MCP)</b></summary>
 
-Brainly is an [MCP](https://modelcontextprotocol.io) server, so AI assistants can use your saves as a tool.
+Brainly is an [MCP](https://modelcontextprotocol.io) server, so AI assistants can use your saves as a tool. Connecting assistants is part of **Pro**; Free accounts see an upgrade prompt instead.
 
-1. Open **/extension** in Brainly and click **Copy token instead**. It shows up in **Settings → Connected devices**, where you can sign it out any time.
-2. Add the server to your assistant with the address `https://brainlyai.me/backend/mcp` and the header `Authorization: Bearer <token>`. In Claude Code:
+**Claude, ChatGPT and other assistants that support OAuth:** add a custom connector with the address `https://brainlyai.me/backend/mcp`. The assistant opens Brainly, you sign in and click **Allow**, and it's connected. In Claude Code:
 
-   ```bash
-   claude mcp add --transport http brainly https://brainlyai.me/backend/mcp --header "Authorization: Bearer <token>"
-   ```
+```bash
+claude mcp add --transport http brainly https://brainlyai.me/backend/mcp
+```
+
+Each connection shows up in **Settings → Connected devices**, where you can sign it out any time. Its tokens only work on the MCP server, never the rest of your account.
+
+**Assistants without OAuth:** open **/extension** in Brainly, click **Copy token instead**, and send it as the header `Authorization: Bearer <token>`:
+
+```bash
+claude mcp add --transport http brainly https://brainlyai.me/backend/mcp --header "Authorization: Bearer <token>"
+```
 
 | Tool | What it does |
 | --- | --- |
@@ -237,6 +244,8 @@ Brainly is an [MCP](https://modelcontextprotocol.io) server, so AI assistants ca
 | `save_memory` | Save a link or a note (named, summarised and tagged in the background) |
 
 The endpoint only accepts a Bearer token, never the site's sign-in cookie, so a web page can't use it on your behalf.
+
+Under the hood: OAuth 2.1 with discovery (RFC 9728 and RFC 8414, served at `/.well-known/oauth-*` on the site), dynamic client registration (RFC 7591), PKCE (S256) and one-time codes. Access tokens last an hour; refresh tokens rotate, and a replayed one signs the connection out.
 
 </details>
 
@@ -291,6 +300,7 @@ All `/api/*` routes need the session cookie (web app) or `Authorization: Bearer 
 | GET | `/api/public/collections/:slug` | A publicly shared collection |
 | GET | `/api/public/collections/:slug/feed.xml` | RSS feed of a shared collection (the web app serves it at `/c/:slug/feed.xml`) |
 | POST | `/mcp` | MCP server (Streamable HTTP, stateless); needs `Authorization: Bearer <token>` |
+| POST | `/oauth/register`, `/oauth/token` | MCP OAuth: client registration and tokens (consent page is `/oauth/authorize` on the site) |
 | GET | `/api/graph`, `/api/rediscover` | Knowledge graph, review digest |
 
 </details>

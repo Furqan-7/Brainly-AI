@@ -310,7 +310,7 @@ export default function SettingsPage() {
                 </div>
             </Section>
 
-            <Section title="Connected devices" aside="Every browser extension signed in to your account. Signing one out stops it saving to Brainly straight away.">
+            <Section title="Connected devices" aside="Every browser extension and AI assistant signed in to your account. Signing one out cuts it off from Brainly straight away.">
                 <ConnectedDevices reloadKey={devicesKey} />
             </Section>
 

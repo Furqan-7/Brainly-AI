@@ -16,6 +16,8 @@ import { youtubeThumbnail } from "../ingest/youtube";
 import { wakeWorker } from "../worker";
 import { log } from "../lib/logger";
 import { detectType, findDuplicate, validateUrlForType } from "./content";
+import { oauthUrls } from "./mcpOAuth";
+import { clientUrl } from "../lib/auth";
 
 /**
  * Brainly as an MCP server (Model Context Protocol), so AI assistants such as Claude, ChatGPT or
@@ -230,18 +232,38 @@ export function buildServer(userId: number): McpServer {
 
 /**
  * Only an explicit token signs in here, never the site cookie: an AI client always sends one,
- * and it keeps a web page from driving the endpoint with the visitor's session.
+ * and it keeps a web page from driving the endpoint with the visitor's session. Assistants that
+ * get no token (or an expired one) are pointed at the OAuth metadata, so they can sign in.
  */
 function requireBearer(req: Request, res: Response, next: NextFunction) {
+    const challenge = (error?: string) =>
+        `Bearer realm="brainly", resource_metadata="${oauthUrls().resourceMetadata}"${error ? `, error="${error}"` : ""}`;
     if (!req.headers.authorization?.startsWith("Bearer ")) {
-        res.setHeader("WWW-Authenticate", 'Bearer realm="brainly"');
+        res.setHeader("WWW-Authenticate", challenge());
         return res.status(401).json({
             jsonrpc: "2.0",
-            error: { code: -32001, message: "Add your Brainly token as an 'Authorization: Bearer <token>' header (get one on the Extension page)." },
+            error: { code: -32001, message: "Sign in to Brainly: connect with OAuth, or add your Brainly token as an 'Authorization: Bearer <token>' header (get one on the Extension page)." },
             id: null,
         });
     }
-    return MiddleWhere(req, res, next);
+    // Rejected tokens get the same pointer; it's taken off again once the token is accepted
+    res.setHeader("WWW-Authenticate", challenge("invalid_token"));
+    res.locals.acceptMcpToken = true;
+    return MiddleWhere(req, res, () => {
+        res.removeHeader("WWW-Authenticate");
+        requirePro(req, res, next).catch(next);
+    });
+}
+
+/** Connecting AI assistants is part of Pro */
+async function requirePro(_req: Request, res: Response, next: NextFunction) {
+    const user = await prisma.user.findUnique({ where: { id: res.locals.userId }, select: { isPremium: true } });
+    if (user?.isPremium) return next();
+    return res.status(403).json({
+        jsonrpc: "2.0",
+        error: { code: -32003, message: `Connecting AI assistants to Brainly is part of Pro. Upgrade at ${clientUrl()}/plans` },
+        id: null,
+    });
 }
 
 mcpRouter.post("/mcp", requireBearer, async (req, res) => {

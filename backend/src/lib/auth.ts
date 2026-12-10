@@ -13,10 +13,12 @@ export interface SignTokenOptions {
     tokenVersion?: number;
     /** Set for the browser extension: the Device row that can be signed out on its own */
     deviceId?: string;
+    /** An AI assistant's access token (MCP OAuth): accepted by /mcp and nothing else */
+    mcpOnly?: boolean;
 }
 
-export function signToken(userId: number, username: string, { expiresIn = "7d", tokenVersion = 0, deviceId }: SignTokenOptions = {}): string {
-    return jwt.sign({ userId, username, v: tokenVersion, ...(deviceId ? { did: deviceId } : {}) }, secret(), { expiresIn });
+export function signToken(userId: number, username: string, { expiresIn = "7d", tokenVersion = 0, deviceId, mcpOnly }: SignTokenOptions = {}): string {
+    return jwt.sign({ userId, username, v: tokenVersion, ...(deviceId ? { did: deviceId } : {}), ...(mcpOnly ? { scp: "mcp" } : {}) }, secret(), { expiresIn });
 }
 
 export interface SessionClaims {
@@ -24,6 +26,8 @@ export interface SessionClaims {
     /** Tokens issued before tokenVersion existed carry none, which counts as 0 */
     tokenVersion: number;
     deviceId?: string;
+    /** Only valid on /mcp (an AI assistant connected with OAuth) */
+    mcpOnly: boolean;
 }
 
 /** Reads a sign-in token (cookie or extension). Purpose-bound tokens (reset links etc.) never pass. */
@@ -35,6 +39,7 @@ export function verifySessionToken(token: string): SessionClaims | null {
             userId: decoded.userId,
             tokenVersion: typeof decoded.v === "number" ? decoded.v : 0,
             deviceId: typeof decoded.did === "string" ? decoded.did : undefined,
+            mcpOnly: decoded.scp === "mcp",
         };
     } catch {
         return null;
@@ -175,18 +180,24 @@ export function signHandoffToken(userId: number, username: string): string {
     return jwt.sign({ userId, username, purpose: "oauth-handoff" }, process.env.JWT_TOKEN as string, { expiresIn: "60s", jwtid: crypto.randomUUID() });
 }
 
-/** Hand-off tokens already traded for a session, until they expire anyway (one API instance). */
-const usedHandoffs = new Map<string, number>();
+/** One-time tokens (hand-offs, MCP authorization codes) already used, until they expire anyway (one API instance). */
+const usedOnce = new Map<string, number>();
+
+/** Marks a one-time token's id as used; false if it already was. */
+export function useOnce(jti: unknown, expSeconds: number | undefined): boolean {
+    if (typeof jti !== "string" || !jti || usedOnce.has(jti)) return false;
+    const now = Date.now();
+    for (const [id, expires] of usedOnce) if (expires < now) usedOnce.delete(id);
+    usedOnce.set(jti, (expSeconds ?? 0) * 1000);
+    return true;
+}
 
 /** Checks a hand-off token and uses it up, so a copied or replayed link can't sign anyone in again. */
 export function verifyHandoffToken(token: string): { userId: number; username: string } | null {
     try {
         const decoded = jwt.verify(token, process.env.JWT_TOKEN as string);
         if (typeof decoded !== "object" || decoded.purpose !== "oauth-handoff" || typeof decoded.userId !== "number") return null;
-        if (!decoded.jti || usedHandoffs.has(decoded.jti)) return null;
-        const now = Date.now();
-        for (const [id, expires] of usedHandoffs) if (expires < now) usedHandoffs.delete(id);
-        usedHandoffs.set(decoded.jti, (decoded.exp ?? 0) * 1000);
+        if (!useOnce(decoded.jti, decoded.exp)) return null;
         return { userId: decoded.userId, username: String(decoded.username ?? "") };
     } catch {
         return null;

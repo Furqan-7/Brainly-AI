@@ -3,8 +3,8 @@
 /**
  * Pricing. Each plan shows the same "Plan and usage" meters the Settings page shows, with the
  * same 182 saves in both: nearly full on Free, plenty of room on Pro. That is the headline
- * ("upgrade when your brain fills up") made literal. Underneath, everything both plans share,
- * because the backend only limits saves, daily AI answers and upload size.
+ * ("upgrade when your brain fills up") made literal. Pro also connects AI assistants (MCP).
+ * Underneath, everything both plans share. Pro's price depends on the visitor's region.
  */
 
 import Link from "next/link";
@@ -13,6 +13,8 @@ import { motion, useInView, useReducedMotion } from "motion/react";
 import { SectionHead, Wrap } from "./ui";
 import { ArrowChip, Magnetic, Reveal, shine, Stagger, SpotlightCard } from "./motion";
 import { BrandLogo, type LogoName } from "./logos";
+import { countryName, proPrice } from "@/app/lib/pricing";
+import { usePriceTier } from "@/app/hooks/usePriceTier";
 
 // Limits mirror backend/src/lib/plans.ts
 const SAVED = 182; // the example library, the same on both cards
@@ -34,8 +36,9 @@ const PLANS = [
     {
         name: "Pro",
         tag: "For heavy savers",
-        price: { month: "$20", year: "$16" },
-        period: { month: "/ month", year: "/ month, billed yearly" },
+        // from app/lib/pricing.ts, by region
+        price: { month: "", year: "" },
+        period: { month: "", year: "" },
         maxMemories: 5000,
         chatsPerDay: 500,
         maxUploadMb: 25,
@@ -72,7 +75,7 @@ function Meter({ label, used, limit, seen }: { label: string; used: number; limi
     );
 }
 
-/** What both plans get. Only the three limits above differ. */
+/** What both plans get. Besides the three limits above, only connecting AI assistants is Pro. */
 const SOURCES: LogoName[] = ["Instagram", "YouTube", "TikTok", "X", "LinkedIn", "Notion", "GoogleDocs"];
 const BRAND: Partial<Record<LogoName, string>> = {
     Instagram: "#E4405F", YouTube: "#FF0000", TikTok: "#000000", X: "#000000", LinkedIn: "#0A66C2", Notion: "#000000", GoogleDocs: "#4285F4",
@@ -91,6 +94,8 @@ const SHARED = [
 
 export function Pricing() {
     const [billing, setBilling] = useState<"month" | "year">("year");
+    const { tier, country } = usePriceTier();
+    const regional = tier !== "standard" ? countryName(country) : null;
     const ref = useRef<HTMLDivElement>(null);
     const seen = useInView(ref, { once: true, margin: "-20% 0px -20% 0px" });
 
@@ -99,7 +104,7 @@ export function Pricing() {
             <Wrap>
                 <SectionHead center eyebrow="Pricing" title="Start free. Upgrade when your brain fills up.">
                     <p className="max-w-[52ch] text-[17px] leading-[1.6] text-lp-muted">
-                        Every feature is on both plans. Pro just gives you more room, more AI answers a day and bigger files.
+                        Pro gives you more room, more AI answers a day, bigger files, and connects Brainly to Claude and ChatGPT.
                     </p>
                     <div className="mt-1 inline-flex overflow-hidden rounded-xl shadow-[inset_0_0_0_1px_var(--color-lp-line)]" role="group" aria-label="Billing period">
                         {(["month", "year"] as const).map((b) => (
@@ -110,7 +115,7 @@ export function Pricing() {
                                 onClick={() => setBilling(b)}
                                 className={`cursor-pointer px-3.5 py-2.5 text-[13px] leading-none transition-colors duration-300 ${billing === b ? "bg-lp-button text-white" : "text-lp-muted hover:text-lp-ink"}`}
                             >
-                                {b === "month" ? "Monthly" : "Yearly · save 20%"}
+                                {b === "month" ? "Monthly" : "Yearly · 2 months free"}
                             </button>
                         ))}
                     </div>
@@ -129,9 +134,14 @@ export function Pricing() {
                                         <span className={`rounded-md px-2.5 py-1.5 text-[11.5px] leading-none tracking-[0.05em] uppercase ${plan.pro ? "bg-lp-ink text-white" : "bg-lp-chip text-lp-ink"}`}>{plan.tag}</span>
                                     </div>
                                     <p className="font-lp-display text-[3.2rem] leading-none tracking-[-0.02em]">
-                                        <span key={billing} className="inline-block animate-[lp-price_0.45s_ease-out]">{plan.price[billing]}</span>{" "}
-                                        <small className="font-lp-body text-[13px] tracking-normal text-lp-muted">{plan.period[billing]}</small>
+                                        <span key={`${billing}-${tier}`} className="inline-block animate-[lp-price_0.45s_ease-out]">
+                                            {plan.pro ? proPrice(tier, billing).amount : plan.price[billing]}
+                                        </span>{" "}
+                                        <small className="font-lp-body text-[13px] tracking-normal text-lp-muted">
+                                            {plan.pro ? proPrice(tier, billing).period : plan.period[billing]}
+                                        </small>
                                     </p>
+                                    {plan.pro && regional && <span className="text-[12.5px] text-lp-muted">Price for {regional}</span>}
                                 </div>
 
                                 {/* the Settings page's "Plan and usage" panel, with the same library on both plans */}
@@ -153,6 +163,13 @@ export function Pricing() {
                                         </span>
                                     </span>
                                 </div>
+
+                                {plan.pro && (
+                                    <span className="flex items-center gap-2 text-[14.5px]">
+                                        <svg viewBox="0 0 12 12" aria-hidden="true" className="size-3 flex-none fill-none stroke-[#2f7d4f] stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 6.2l2.3 2.3 4.7-5" /></svg>
+                                        Connect Claude, ChatGPT and other AI assistants
+                                    </span>
+                                )}
 
                                 {plan.pro ? (
                                     <Magnetic strength={0.12} className="w-full">

@@ -11,10 +11,12 @@ beforeAll(async () => {
 
 describe("sign-in tokens", () => {
     it("carry the token version and, for the extension, its device", () => {
-        expect(auth.verifySessionToken(auth.signToken(7, "ana"))).toEqual({ userId: 7, tokenVersion: 0, deviceId: undefined });
+        expect(auth.verifySessionToken(auth.signToken(7, "ana"))).toEqual({ userId: 7, tokenVersion: 0, deviceId: undefined, mcpOnly: false });
         expect(auth.verifySessionToken(auth.signToken(7, "ana", { tokenVersion: 3, deviceId: "dev-1" }))).toEqual({
-            userId: 7, tokenVersion: 3, deviceId: "dev-1",
+            userId: 7, tokenVersion: 3, deviceId: "dev-1", mcpOnly: false,
         });
+        // AI assistants' OAuth tokens are marked, so only /mcp accepts them
+        expect(auth.verifySessionToken(auth.signToken(7, "ana", { deviceId: "dev-2", mcpOnly: true }))?.mcpOnly).toBe(true);
     });
 
     it("never accept a purpose-bound token (email links, OAuth hand-off) as a session", () => {

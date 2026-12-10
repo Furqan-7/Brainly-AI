@@ -17,6 +17,7 @@ import { chatRouter } from "./routes/chat";
 import { collectionsRouter } from "./routes/collections";
 import { insightsRouter } from "./routes/insights";
 import { mcpRouter } from "./routes/mcp";
+import { mcpOAuthConsentRouter, mcpOAuthPublicRouter } from "./routes/mcpOAuth";
 import { startWorker } from "./worker";
 
 export const app: Express = express();
@@ -61,6 +62,8 @@ app.use((_req, res, next) => {
     res.set("Referrer-Policy", "strict-origin-when-cross-origin");
     next();
 });
+// OAuth discovery, registration and tokens for AI assistants: open to any origin (no cookies)
+app.use(mcpOAuthPublicRouter);
 app.use(cors({
     // Cookies need an explicit origin (not "*"). Requests without an Origin (curl, the
     // browser extension's background worker) are allowed and authenticate with a Bearer token.
@@ -93,6 +96,7 @@ app.use(chatRouter);
 app.use(collectionsRouter);
 app.use(insightsRouter);
 app.use(mcpRouter);
+app.use(mcpOAuthConsentRouter);
 
 app.use((req, res) => {
     res.status(404).json({ message: "Not found", success: false });

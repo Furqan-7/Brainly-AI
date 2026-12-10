@@ -6,11 +6,13 @@ import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { PageHeader, useShell } from "../AppShell";
 import { BrandLogo, type LogoName } from "@/app/components/brand/logos";
 import { registerProInterest } from "@/app/services/api";
+import { countryName, proPrice } from "@/app/lib/pricing";
+import { usePriceTier } from "@/app/hooks/usePriceTier";
 
-// Limits mirror backend/src/lib/plans.ts; prices mirror the landing page
+// Limits mirror backend/src/lib/plans.ts; Pro's price comes from app/lib/pricing.ts (by region)
 const PLANS = {
-    free: { label: "Free", maxMemories: 200, chatsPerDay: 30, maxUploadMb: 10, price: { month: "$0", year: "$0" }, period: { month: "forever", year: "forever" } },
-    premium: { label: "Pro", maxMemories: 5000, chatsPerDay: 500, maxUploadMb: 25, price: { month: "$20", year: "$16" }, period: { month: "a month", year: "a month, billed yearly" } },
+    free: { label: "Free", maxMemories: 200, chatsPerDay: 30, maxUploadMb: 10 },
+    premium: { label: "Pro", maxMemories: 5000, chatsPerDay: 500, maxUploadMb: 25 },
 } as const;
 
 const SOURCES: LogoName[] = ["Instagram", "YouTube", "TikTok", "X", "LinkedIn", "Notion", "GoogleDocs"];
@@ -29,7 +31,8 @@ const SHARED = [
 const FAQ = [
     ["What happens when I hit a limit?", "Nothing is lost. You can still search, read and organise everything; new saves and AI answers wait until you upgrade or the daily answers reset at midnight UTC."],
     ["Can I cancel any time?", "Yes. Pro runs to the end of the period you paid for, then you're back on Free with all your saves kept."],
-    ["Is anything locked to Pro?", "No feature is. Pro only gives you more room, more AI answers a day and bigger uploads."],
+    ["Is anything locked to Pro?", "Only connecting AI assistants like Claude and ChatGPT. Everything else is on both plans; Pro gives you more room, more AI answers a day and bigger uploads."],
+    ["Why is the price different in my country?", "Pro costs less in regions where $9 is a lot to pay, so it's fair everywhere. The price is set by where you are when you pay."],
 ] as const;
 
 function Meter({ label, used, limit, unit }: { label: string; used: number; limit: number; unit?: string }) {
@@ -64,7 +67,9 @@ export default function PlansPage() {
     const { me, refreshMe } = useShell();
     const [billing, setBilling] = useState<"month" | "year">("year");
     const [request, setRequest] = useState<"idle" | "sending" | "failed">("idle");
+    const { tier, country } = usePriceTier();
     if (!me) return null;
+    const regional = tier !== "standard" ? countryName(country) : null;
     const asked = me.user.proInterest === true;
 
     // Payments aren't open yet: put them on the list to be emailed when Pro launches
@@ -85,7 +90,7 @@ export default function PlansPage() {
     return (
         <>
             <PageHeader eyebrow="Plans" title={pro ? "You're on Pro." : "Upgrade when your brain fills up."}>
-                Every feature is on both plans. Pro just gives you more room, more AI answers a day and bigger files.
+                Pro gives you more room, more AI answers a day, bigger files, and connects Brainly to Claude and ChatGPT.
             </PageHeader>
 
             {/* Where you are now */}
@@ -120,7 +125,7 @@ export default function PlansPage() {
                             onClick={() => setBilling(b)}
                             className={`rounded-[10px] px-3.5 py-2 text-[13px] leading-none transition-colors ${billing === b ? "bg-primary-container text-white" : "text-on-surface-variant hover:text-on-surface"}`}
                         >
-                            {b === "month" ? "Monthly" : "Yearly · save 20%"}
+                            {b === "month" ? "Monthly" : "Yearly · 2 months free"}
                         </button>
                     ))}
                 </div>
@@ -147,15 +152,19 @@ export default function PlansPage() {
                                 ) : null}
                             </div>
 
-                            <p className="font-headline text-[2.9rem] leading-none tracking-[-0.02em]">
-                                {plan.price[billing]}{" "}
-                                <small className="font-body text-[13px] tracking-normal text-on-surface-variant">{plan.period[billing]}</small>
-                            </p>
+                            <div className="grid gap-1.5">
+                                <p className="m-0 font-headline text-[2.9rem] leading-none tracking-[-0.02em]">
+                                    {isPro ? proPrice(tier, billing).amount : "$0"}{" "}
+                                    <small className="font-body text-[13px] tracking-normal text-on-surface-variant">{isPro ? proPrice(tier, billing).period : "forever"}</small>
+                                </p>
+                                {isPro && regional && <span className="text-[12.5px] text-on-surface-variant">Price for {regional}</span>}
+                            </div>
 
                             <ul className="m-0 list-none p-0">
                                 <Limit label="Saved memories" value={plan.maxMemories.toLocaleString()} highlight={isPro} />
                                 <Limit label="AI answers a day" value={plan.chatsPerDay.toLocaleString()} highlight={isPro} />
                                 <Limit label="Upload size" value={`${plan.maxUploadMb} MB per file`} highlight={isPro} />
+                                <Limit label="Connect Claude and ChatGPT" value={isPro ? "Included" : "Pro only"} highlight={isPro} />
                             </ul>
 
                             {current ? (

@@ -51,6 +51,8 @@ model Device {
   name       String
   createdAt  DateTime @default(now())
   lastUsedAt DateTime @default(now())
+  // AI assistants connected with OAuth (MCP): bumped on every refresh, so a refresh token works once
+  refreshVersion Int @default(0)
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
