@@ -39,6 +39,11 @@ export async function MiddleWhere(req: Request, res: Response, next: NextFunctio
         return res.status(401).json({ message: "Invalid or Expired Token", success: false });
     }
 
+    // AI assistants' OAuth tokens only reach the MCP endpoint, never the rest of the account
+    if (claims.mcpOnly && !res.locals.acceptMcpToken) {
+        return res.status(401).json({ message: "This token only works with the MCP server", success: false });
+    }
+
     const { userId, tokenVersion, deviceId } = claims;
     const user = await prisma.user.findUnique({
         where: { id: userId },

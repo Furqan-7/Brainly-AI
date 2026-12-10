@@ -109,6 +109,19 @@ export async function signOutEverywhere(): Promise<void> {
 /** Downloads a ZIP of everything saved (a plain link, so the browser streams it to disk). */
 export const EXPORT_URL = `${API_BASE}/api/account/export`;
 
+/** An AI assistant asking to connect over MCP (the /oauth/authorize page's query string) */
+export type OAuthRequest = Record<"client_id" | "redirect_uri" | "code_challenge" | "code_challenge_method", string> & { state?: string };
+
+/** Which app is asking, and where it will send the user back to; rejects a bad request. */
+export async function getOAuthClient(request: OAuthRequest): Promise<{ name: string; redirectHost: string }> {
+    return (await api.get("/api/oauth/client", { params: request })).data;
+}
+
+/** "Allow": the address (the app's, with a one-time code) to send the browser to. */
+export async function approveOAuth(request: OAuthRequest): Promise<string> {
+    return (await api.post("/api/oauth/approve", request)).data.redirect;
+}
+
 /** "Upgrade to Pro" before payments open: joins the list to be emailed when Pro launches. */
 export async function registerProInterest(billing: "month" | "year"): Promise<void> {
     await api.post("/api/account/pro-interest", { billing });

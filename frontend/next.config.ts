@@ -70,6 +70,9 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       { source: "/backend/:path*", destination: `${BACKEND_URL}/:path*` },
+      // OAuth discovery for AI assistants connecting to the MCP server (/backend/mcp)
+      { source: "/.well-known/oauth-protected-resource/:path*", destination: `${BACKEND_URL}/.well-known/oauth-protected-resource/:path*` },
+      { source: "/.well-known/oauth-authorization-server/:path*", destination: `${BACKEND_URL}/.well-known/oauth-authorization-server/:path*` },
       // RSS feed of a publicly shared collection, next to its page
       { source: "/c/:slug/feed.xml", destination: `${BACKEND_URL}/api/public/collections/:slug/feed.xml` },
     ];
