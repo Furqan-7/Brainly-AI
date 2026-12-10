@@ -1,8 +1,9 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, Loader2, PlugZap, ShieldAlert } from "lucide-react";
+import { Check, Loader2, PlugZap, ShieldAlert, Sparkles } from "lucide-react";
 import { approveOAuth, errorMessage, getOAuthClient, type OAuthRequest } from "@/app/services/api";
 import { useAuth } from "@/app/hooks/useAuth";
 import { AuthHeading, AuthLayout, FormError } from "@/app/components/auth/AuthLayout";
@@ -96,6 +97,34 @@ function Consent() {
         if (request.state !== undefined) back.searchParams.set("state", request.state);
         window.location.assign(back.toString());
     };
+
+    // Connecting AI assistants is part of Pro
+    if (me.plan.name !== "premium") {
+        return (
+            <div className="grid gap-7">
+                <span className="grid size-12 place-items-center rounded-2xl bg-tertiary-container text-primary"><Sparkles className="size-6" /></span>
+                <AuthHeading eyebrow="Connect an app" title={`Connecting ${name} is part of Pro.`}>
+                    Upgrade to Pro, then connect {name} again and click <b className="font-medium text-on-surface">Allow</b>. Signed in as{" "}
+                    <b className="font-medium text-on-surface">{me.user.email}</b>.
+                </AuthHeading>
+                <div className="grid grid-cols-2 gap-3">
+                    <button
+                        type="button"
+                        onClick={cancel}
+                        className="h-[52px] rounded-xl border border-outline-variant text-[15px] font-medium transition-colors hover:border-on-surface"
+                    >
+                        Not now
+                    </button>
+                    <Link
+                        href="/plans"
+                        className="flex h-[52px] items-center justify-center rounded-xl bg-primary-container text-[15px] font-medium text-white transition-colors hover:bg-black"
+                    >
+                        See plans
+                    </Link>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="grid gap-7">

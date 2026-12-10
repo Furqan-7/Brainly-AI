@@ -220,7 +220,7 @@ Bump `version` in `extension/manifest.json` before each upload. The extension ta
 <details>
 <summary><b>Connect an AI assistant (MCP)</b></summary>
 
-Brainly is an [MCP](https://modelcontextprotocol.io) server, so AI assistants can use your saves as a tool.
+Brainly is an [MCP](https://modelcontextprotocol.io) server, so AI assistants can use your saves as a tool. Connecting assistants is part of **Pro**; Free accounts see an upgrade prompt instead.
 
 **Claude, ChatGPT and other assistants that support OAuth:** add a custom connector with the address `https://brainlyai.me/backend/mcp`. The assistant opens Brainly, you sign in and click **Allow**, and it's connected. In Claude Code:
 

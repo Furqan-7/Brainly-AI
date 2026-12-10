@@ -19,6 +19,7 @@ import { log } from "../lib/logger";
  * - Registration (RFC 7591) is stateless: the client id is a signed record of the client's name
  *   and redirect addresses.
  * - Codes need PKCE (S256), last five minutes and work once.
+ * - Only Pro accounts can connect (checked here and on every /mcp request).
  * - Each connection is a Device, so it shows in Settings → Connected devices and can be signed
  *   out there. Access tokens last an hour and only work on /mcp; refresh tokens work once and a
  *   replayed one signs the connection out.
@@ -342,7 +343,12 @@ mcpOAuthConsentRouter.post(
         return next();
     },
     MiddleWhere,
-    (req, res) => {
+    async (req, res) => {
+        // Connecting AI assistants is part of Pro
+        const user = await prisma.user.findUnique({ where: { id: res.locals.userId }, select: { isPremium: true } });
+        if (!user?.isPremium) {
+            return res.status(403).json({ success: false, upgrade: true, message: "Connecting AI assistants is part of Pro." });
+        }
         const parsed = authorizationSchema.safeParse(req.body ?? {});
         if (!parsed.success) return res.status(400).json({ success: false, message: "This connection link is incomplete" });
         const request = toRequest(parsed.data);

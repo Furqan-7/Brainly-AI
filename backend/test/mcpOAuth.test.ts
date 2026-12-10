@@ -71,6 +71,13 @@ describe.skipIf(!TEST_DB)("MCP OAuth (real Postgres)", () => {
         cookie = `brainly_token=${signup.headers.get("set-cookie")!.match(/brainly_token=([^;]*)/)![1]}`;
     });
 
+    /** Connecting assistants is part of Pro */
+    async function setPro(isPremium: boolean) {
+        const { prisma } = await import("db");
+        const me = await (await fetch(`${siteBase}/backend/api/me`, { headers: { Cookie: cookie } })).json();
+        await prisma.user.update({ where: { id: me.user.id }, data: { isPremium } });
+    }
+
     afterAll(() => {
         site?.close();
         api?.close();
@@ -93,7 +100,22 @@ describe.skipIf(!TEST_DB)("MCP OAuth (real Postgres)", () => {
         });
     }
 
+    it("only lets Pro accounts connect", async () => {
+        await setPro(false);
+        const reg = await (await fetch(`${siteBase}/backend/oauth/register`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ client_name: "Free try", redirect_uris: ["https://app.example/cb"] }),
+        })).json();
+        const url = new URL(`${siteBase}/oauth/authorize`);
+        url.search = new URLSearchParams({ client_id: reg.client_id, redirect_uri: "https://app.example/cb", code_challenge: "a".repeat(43), code_challenge_method: "S256" }).toString();
+        const refused = await approve(url);
+        expect(refused.status).toBe(403);
+        expect(await refused.json()).toMatchObject({ upgrade: true });
+    });
+
     it("lets an MCP client sign in with OAuth and use the tools", async () => {
+        await setPro(true);
         const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
         const { StreamableHTTPClientTransport } = await import("@modelcontextprotocol/sdk/client/streamableHttp.js");
         const { UnauthorizedError } = await import("@modelcontextprotocol/sdk/client/auth.js");
@@ -178,6 +200,20 @@ describe.skipIf(!TEST_DB)("MCP OAuth (real Postgres)", () => {
         expect(revoked.status).toBe(401);
         expect(revoked.headers.get("www-authenticate")).toContain("resource_metadata=");
         expect((await refresh(next.refresh_token)).status).toBe(400);
+
+        // Back on Free: a still-valid connection is refused with the upgrade message
+        const again = await (await approve(authorizationUrl!)).json();
+        const code = new URL(again.redirect).searchParams.get("code")!;
+        const fresh = await (await fetch(`${siteBase}/backend/oauth/token`, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({ grant_type: "authorization_code", code, code_verifier: stored.verifier, redirect_uri: redirectUrl, client_id: stored.client.client_id }),
+        })).json();
+        await setPro(false);
+        const downgraded = await mcp(fresh.access_token);
+        expect(downgraded.status).toBe(403);
+        expect((await downgraded.json()).error.message).toMatch(/part of Pro/);
+        await setPro(true);
     });
 
     it("rejects reused codes, wrong verifiers and bad redirect addresses", async () => {

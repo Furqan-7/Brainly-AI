@@ -17,6 +17,7 @@ import { wakeWorker } from "../worker";
 import { log } from "../lib/logger";
 import { detectType, findDuplicate, validateUrlForType } from "./content";
 import { oauthUrls } from "./mcpOAuth";
+import { clientUrl } from "../lib/auth";
 
 /**
  * Brainly as an MCP server (Model Context Protocol), so AI assistants such as Claude, ChatGPT or
@@ -250,7 +251,18 @@ function requireBearer(req: Request, res: Response, next: NextFunction) {
     res.locals.acceptMcpToken = true;
     return MiddleWhere(req, res, () => {
         res.removeHeader("WWW-Authenticate");
-        next();
+        requirePro(req, res, next).catch(next);
+    });
+}
+
+/** Connecting AI assistants is part of Pro */
+async function requirePro(_req: Request, res: Response, next: NextFunction) {
+    const user = await prisma.user.findUnique({ where: { id: res.locals.userId }, select: { isPremium: true } });
+    if (user?.isPremium) return next();
+    return res.status(403).json({
+        jsonrpc: "2.0",
+        error: { code: -32003, message: `Connecting AI assistants to Brainly is part of Pro. Upgrade at ${clientUrl()}/plans` },
+        id: null,
     });
 }
 

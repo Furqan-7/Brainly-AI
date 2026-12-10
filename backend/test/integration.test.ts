@@ -330,6 +330,12 @@ describe.skipIf(!TEST_DB)("integration (real Postgres)", () => {
         const cookie = `${AUTH_COOKIE}=${auth.Authorization.slice(7)}`;
         expect((await fetch(`${base}/mcp`, { method: "POST", headers: { ...headers, Cookie: cookie }, body: JSON.stringify(initialize) })).status).toBe(401);
 
+        // A valid token on the Free plan: MCP is part of Pro
+        const free = await fetch(`${base}/mcp`, { method: "POST", headers: { ...headers, ...auth }, body: JSON.stringify(initialize) });
+        expect(free.status).toBe(403);
+        expect((await free.json()).error.message).toMatch(/part of Pro/);
+        await prisma.user.update({ where: { id: userId }, data: { isPremium: true } });
+
         const client = new Client({ name: "test-client", version: "1.0.0" });
         await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: auth } }));
         const call = async (name: string, args: Record<string, unknown>) => {
@@ -362,7 +368,7 @@ describe.skipIf(!TEST_DB)("integration (real Postgres)", () => {
         expect(recent.data.memories.some((m: any) => m.id === saved.data.id)).toBe(true);
 
         // Another user's memory is invisible
-        const other = await prisma.user.create({ data: { username: "other", email: "other-mcp@example.com" } });
+        const other = await prisma.user.create({ data: { username: "other", email: "other-mcp@example.com", isPremium: true } });
         const otherClient = new Client({ name: "other", version: "1.0.0" });
         await otherClient.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
             requestInit: { headers: { Authorization: `Bearer ${signToken(other.id, other.username)}` } },
@@ -373,6 +379,7 @@ describe.skipIf(!TEST_DB)("integration (real Postgres)", () => {
         await otherClient.close();
         await prisma.memories.delete({ where: { id: saved.data.id } });
         await prisma.user.delete({ where: { id: other.id } });
+        await prisma.user.update({ where: { id: userId }, data: { isPremium: false } });
     });
 });
 
