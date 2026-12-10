@@ -12,6 +12,7 @@ import { createContext, useContext, useRef } from "react";
 import { motion, useInView, useReducedMotion } from "motion/react";
 import { Wrap } from "./ui";
 import { Reveal } from "./motion";
+import { BRAND_COLORS, BrandLogo, type LogoName } from "./logos";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -175,7 +176,12 @@ function InstagramScene() {
 const FAVICONS = ["#d93025", "#1a73e8", "#141414", "#ff6314", "#0f9d58", "#5b5bd6", "#e37400", "#141414", "#1a73e8", "#a142f4", "#d93025", "#0b8043", "#141414", "#ff6314", "#1a73e8", "#e37400", "#5b5bd6", "#d93025", "#0f9d58", "#141414", "#1a73e8", "#ff6314", "#a142f4", "#e37400"];
 const FAV_LETTERS = "YMGRNSWXYMGMRNWSYMGXRNYW";
 
+/** Tab letters that stand for a site we have the real logo for */
+const FAV_LOGOS: Partial<Record<string, LogoName>> = { Y: "YouTube", M: "Medium", G: "GitHub", R: "Reddit", N: "Notion", S: "Substack", X: "X" };
+
 function Favicon({ color, letter }: { color: string; letter: string }) {
+    const logo = FAV_LOGOS[letter];
+    if (logo) return <BrandLogo name={logo} color={BRAND_COLORS[logo]} className="size-[13px]" />;
     return (
         <span className="grid size-[13px] shrink-0 place-items-center rounded-[3px] text-[8px] leading-none font-bold text-white" style={{ background: color }}>
             {letter}
@@ -190,7 +196,7 @@ function BrowserScene() {
             <div className="flex h-[38px] items-end gap-[3px] bg-[#e9e6e3] pr-2 pl-3.5">
                 <span className="mr-2 flex items-center gap-[7px] self-center"><Lights /></span>
                 <div className="flex h-[29px] w-[132px] shrink-0 items-center gap-1.5 rounded-t-[8px] bg-white px-2.5 text-[10.5px] text-[#333]">
-                    <Favicon color="#d93025" letter="Y" />
+                    <BrandLogo name="YouTube" color="#FF0000" className="size-[13px]" />
                     <span className="truncate">Watch later - YouTube</span>
                 </div>
                 {FAVICONS.map((c, i) => {
@@ -410,6 +416,7 @@ function PhotosScene() {
 const SCENES = [
     {
         place: "Instagram",
+        logo: "Instagram" as LogoName,
         where: "Saved · All posts",
         line: "The reel with five project ideas. One of 612 saves, and the search bar can't see inside any of them.",
         cost: "about 4 minutes of scrolling",
@@ -456,7 +463,10 @@ function SceneCard({ scene, index }: { scene: (typeof SCENES)[number]; index: nu
                 </div>
                 <figcaption className="grid content-start gap-2.5 px-5 pt-5 pb-6 min-[560px]:px-6">
                     <span className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                        <span className="text-[13px] tracking-[0.04em] text-lp-ink uppercase">{scene.place}</span>
+                        <span className="flex items-center gap-1.5 text-[13px] tracking-[0.04em] text-lp-ink uppercase">
+                            {"logo" in scene && scene.logo && <BrandLogo name={scene.logo} color="#E4405F" className="size-3.5" />}
+                            {scene.place}
+                        </span>
                         <span className="text-[12.5px] text-lp-muted">{scene.where}</span>
                     </span>
                     <p className="text-[16px] leading-[1.5] text-lp-ink">{scene.line}</p>

@@ -20,6 +20,8 @@ import { canAddMemories, getUsage } from "../lib/plans";
 import { wakeWorker } from "../worker";
 import { log } from "../lib/logger";
 import { queueThumbnailBackfill, shouldBackfill, STORED_THUMBNAIL_TYPES } from "../ingest/thumbnail";
+import { previewLink } from "../ingest/linkPreview";
+import { z } from "zod";
 
 export const contentRouter: Router = Router();
 
@@ -419,6 +421,33 @@ contentRouter.get("/api/content/counts", MiddleWhere, async (req, res) => {
 });
 
 /** Lightweight status polling for memories that are still processing. */
+const previewSchema = z.object({ urls: z.array(z.string().trim().min(1).max(2000)).min(1).max(20) });
+
+/**
+ * What a link is before it is saved (for the add box): its type, title, author and picture, and
+ * whether it is already in the library. Light requests only, so it answers in a few seconds.
+ */
+contentRouter.post("/api/content/preview", MiddleWhere, async (req, res) => {
+    const parsed = previewSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(411).json({ message: "Send 1 to 20 links", success: false });
+    const userId = res.locals.userId;
+
+    const saved = await prisma.memories.findMany({ where: { userId, source_url: { not: null } }, select: { id: true, title: true, source_url: true } });
+    const byUrl = new Map(saved.map((m) => [normalizeUrl(m.source_url!), m]));
+
+    const previews = await Promise.all(
+        [...new Set(parsed.data.urls)].map(async (url) => {
+            const type = detectType("url", url);
+            const problem = validateUrlForType(type, url);
+            if (problem) return { url, type, error: problem };
+            const duplicate = byUrl.get(normalizeUrl(url));
+            const preview = await previewLink(url, type);
+            return { url, ...preview, duplicate: duplicate ? { id: duplicate.id, title: duplicate.title } : null };
+        }),
+    );
+    return res.status(200).json({ success: true, previews });
+});
+
 contentRouter.get("/api/content/status", MiddleWhere, async (req, res) => {
     const ids = String(req.query.ids ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 100);
     const memories = await prisma.memories.findMany({

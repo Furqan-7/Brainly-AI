@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, useInView, useReducedMotion } from "motion/react";
 import { SectionHead, Wrap } from "./ui";
 import { Reveal } from "./motion";
+import { BrandLogo } from "./logos";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 const REEL = "#23262e";
@@ -176,7 +177,7 @@ function AskScene() {
                     <ReelThumb className="h-[72px]" />
                     <span className="grid min-w-0 content-start gap-1">
                         <span className="truncate text-[12.5px] font-semibold">5 projects that got me hired</span>
-                        <span className="text-[10.5px] text-lp-muted">Instagram reel · @code.daily</span>
+                        <span className="flex items-center gap-1 text-[10.5px] text-lp-muted"><BrandLogo name="Instagram" color="#E4405F" className="size-3" />Instagram reel · @code.daily</span>
                         <span className="line-clamp-2 text-[10.5px] leading-[1.4] text-lp-ink/80">Five full-stack projects for a resume. The AI notes app is the one that got interviews.</span>
                     </span>
                 </span>
@@ -193,11 +194,11 @@ function AskScene() {
             {/* the walkthrough it was saved alongside, found too */}
             <span className="grid grid-cols-[54px_1fr] items-center gap-2.5 rounded-[12px] bg-white/70 p-2 pr-3 shadow-[0_0_0_1px_rgb(20_20_20/0.05)]">
                 <span className="relative grid h-[34px] place-items-center rounded-[6px] bg-[#2b2f3a]">
-                    <span className="grid h-[11px] w-[16px] place-items-center rounded-[3px] bg-[#e62117] text-white"><svg viewBox="0 0 10 10" className="size-[6px] fill-current"><path d="M2.5 1.2l6.3 3.8-6.3 3.8z" /></svg></span>
+                    <BrandLogo name="YouTube" color="#FF0000" className="h-[13px] w-[18px]" />
                 </span>
                 <span className="min-w-0">
                     <span className="block truncate text-[11.5px] font-medium">Build a full-stack app in one video</span>
-                    <span className="block truncate text-[10px] text-lp-muted">Related · saved 2 days later · YouTube</span>
+                    <span className="flex min-w-0 items-center gap-1 text-[10px] text-lp-muted"><BrandLogo name="YouTube" color="#FF0000" className="size-2.5" /><span className="truncate">Related · saved 2 days later · YouTube</span></span>
                 </span>
             </span>
         </div>

@@ -4,7 +4,7 @@ import { PageHeader } from "../AppShell";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Copy, Loader2, Merge } from "lucide-react";
 import { errorMessage, getDuplicates, mergeMemories } from "@/app/services/api";
-import { TYPE_META } from "@/app/components/memory/typeMeta";
+import { memoryIcon } from "@/app/components/memory/typeMeta";
 
 type Groups = Awaited<ReturnType<typeof getDuplicates>>;
 
@@ -61,8 +61,7 @@ export default function DuplicatesPage() {
                                 {group.memories[0].source_url ?? "Identical notes"}
                             </p>
                             {group.memories.map((m) => {
-                                const meta = TYPE_META[m.type];
-                                const Icon = meta.icon;
+                                const { Icon, color } = memoryIcon(m.type, m.source_url);
                                 return (
                                     <label key={m.id} className="flex items-center gap-3 text-sm cursor-pointer disabled:cursor-not-allowed">
                                         <input
@@ -72,7 +71,7 @@ export default function DuplicatesPage() {
                                             onChange={() => setKeep((k) => ({ ...k, [group.key]: m.id }))}
                                             className="accent-primary"
                                         />
-                                        <Icon className={`w-3.5 h-3.5 ${meta.color}`} />
+                                        <Icon className={`w-3.5 h-3.5 ${color}`} />
                                         <span className="flex-1 truncate">{m.title}</span>
                                         <span className="text-[11px] text-on-surface-variant/50">{new Date(m.createdAt).toLocaleDateString()}</span>
                                     </label>

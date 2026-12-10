@@ -2,9 +2,9 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, AtSign, CalendarDays, Search, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
+import { ArrowUp, AtSign, CalendarDays, Search, SlidersHorizontal, X } from "lucide-react";
 import type { Collection, MemoryCounts, MemoryType } from "../../types/memory";
-import { TYPE_META } from "../memory/typeMeta";
+import { TYPE_META, type TypeIcon } from "../memory/typeMeta";
 
 // ─── "/" commands ────────────────────────────────────────────────────────────
 
@@ -91,7 +91,7 @@ function commandCount(cmd: Command, counts: MemoryCounts | null): number | undef
     return undefined;
 }
 
-function commandIcon(cmd: Command): LucideIcon {
+function commandIcon(cmd: Command): TypeIcon {
     if (cmd.kind === "date") return CalendarDays;
     if (cmd.kind === "mode") return Search;
     return cmd.types && cmd.types.length === 1 ? TYPE_META[cmd.types[0]].icon : TYPE_META.youtube.icon;
@@ -108,7 +108,7 @@ function triggerAt(text: string, caret: number): Trigger | null {
     return { char: m[1] as "/" | "@", query: m[2].toLowerCase(), start: caret - m[2].length - 1 };
 }
 
-type MenuItem = { id: string; label: string; hint: string; count?: number; icon?: LucideIcon; color?: string; pick: () => void };
+type MenuItem = { id: string; label: string; hint: string; count?: number; icon?: TypeIcon; color?: string; pick: () => void };
 
 export interface ComposerHandle {
     focus: () => void;

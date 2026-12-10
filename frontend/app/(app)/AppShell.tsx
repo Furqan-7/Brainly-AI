@@ -29,6 +29,7 @@ import { useInstall } from "@/app/components/pwa";
 import { deleteConversation, errorMessage, getCollections, getConversations, getCounts, logout, resendVerificationEmail } from "@/app/services/api";
 import type { Collection, ConversationSummary, Me, MemoryCounts } from "@/app/types/memory";
 import AddContent from "@/app/components/AddContent";
+import { collectionColor } from "@/app/lib/collectionColor";
 import { Logo } from "@/app/components/landing/ui";
 import { shine } from "@/app/components/landing/motion";
 
@@ -38,7 +39,7 @@ export const MEMORIES_CHANGED = "brainly:memories-changed";
 /** Fired by the sidebar's New chat, so the Ask page clears the current conversation. */
 export const NEW_CHAT = "brainly:new-chat";
 
-type SharedContent = { url?: string; title?: string; text?: string };
+type SharedContent = { url?: string; title?: string; text?: string; files?: File[] };
 
 interface Shell {
     me: Me | null;
@@ -75,9 +76,7 @@ const NAV: NavItem[] = [
     { href: "/graph", label: "Knowledge graph", icon: Network, hint: "How your saves connect" },
 ];
 
-/** A stable colour per collection, so its dot looks the same everywhere */
-const COLLECTION_COLORS = ["#b4472b", "#5f6a2e", "#4e6aa8", "#c08a2b", "#8a4f7d", "#2f7f7a"];
-export const collectionColor = (id: number) => COLLECTION_COLORS[id % COLLECTION_COLORS.length];
+export { collectionColor };
 
 const VISIBLE_COLLECTIONS = 5;
 
@@ -537,6 +536,63 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setAdding(true);
     }, []);
 
+    // Paste a link or drop a file anywhere in the app: the add box opens with it already in
+    const [dropping, setDropping] = useState(false);
+    useEffect(() => {
+        if (adding) return;
+        const typing = (el: EventTarget | null) =>
+            el instanceof HTMLElement && (el.isContentEditable || el.closest("input, textarea, select, [contenteditable='true']") !== null);
+        const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+
+        const onPaste = (e: ClipboardEvent) => {
+            if (typing(e.target) || !e.clipboardData) return;
+            const files = Array.from(e.clipboardData.files);
+            const text = e.clipboardData.getData("text/plain").trim();
+            if (files.length) {
+                e.preventDefault();
+                openAddContent({ files });
+            } else if (/https?:\/\/\S+/i.test(text)) {
+                e.preventDefault();
+                openAddContent({ text });
+            }
+        };
+        let depth = 0;
+        const onEnter = (e: DragEvent) => {
+            if (!hasFiles(e)) return;
+            depth++;
+            setDropping(true);
+        };
+        const onLeave = (e: DragEvent) => {
+            if (!hasFiles(e)) return;
+            depth = Math.max(0, depth - 1);
+            if (!depth) setDropping(false);
+        };
+        const onOver = (e: DragEvent) => {
+            if (hasFiles(e)) e.preventDefault();
+        };
+        const onDrop = (e: DragEvent) => {
+            depth = 0;
+            setDropping(false);
+            const files = Array.from(e.dataTransfer?.files ?? []);
+            if (!files.length) return;
+            e.preventDefault();
+            openAddContent({ files });
+        };
+        window.addEventListener("paste", onPaste);
+        window.addEventListener("dragenter", onEnter);
+        window.addEventListener("dragleave", onLeave);
+        window.addEventListener("dragover", onOver);
+        window.addEventListener("drop", onDrop);
+        return () => {
+            window.removeEventListener("paste", onPaste);
+            window.removeEventListener("dragenter", onEnter);
+            window.removeEventListener("dragleave", onLeave);
+            window.removeEventListener("dragover", onOver);
+            window.removeEventListener("drop", onDrop);
+            setDropping(false);
+        };
+    }, [adding, openAddContent]);
+
     if (loading || !me) {
         return (
             <div className="ui-zoom-75 grid min-h-[calc(100svh/var(--ui-zoom,1))] w-full place-items-center bg-lp-dots">
@@ -630,6 +686,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         {children}
                     </motion.div>
                 </main>
+
+                {dropping && !adding && (
+                    <div className="pointer-events-none fixed inset-0 z-[9998] grid place-items-center bg-on-surface/20 p-6 backdrop-blur-[2px]">
+                        <div className="rounded-[22px] border-2 border-dashed border-primary bg-surface-container-lowest/95 px-10 py-8 text-center shadow-2xl">
+                            <p className="font-headline text-xl font-semibold text-on-surface">Drop to save</p>
+                            <p className="mt-1 text-sm text-on-surface-variant">PDFs, images, voice notes, or Notion and bookmark exports</p>
+                        </div>
+                    </div>
+                )}
 
                 {adding && (
                     <AddContent
