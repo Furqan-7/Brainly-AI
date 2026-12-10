@@ -31,7 +31,7 @@ function ResetForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (password.length < 6) return setError("Use at least 6 characters.");
+    if (password.length < 8) return setError("Use at least 8 characters.");
     if (password !== confirm) return setError("The two passwords don't match.");
     setLoading(true);
     try {
@@ -56,7 +56,7 @@ function ResetForm() {
         You&apos;ll be signed in straight away. Any other browsers and the extension are signed out, so sign them in again with the new password.
       </AuthHeading>
       <form onSubmit={handleSubmit} className="grid gap-4" noValidate>
-        <Field id="password" label="New password" type="password" value={password} onChange={setPassword} placeholder="At least 6 characters" autoComplete="new-password" />
+        <Field id="password" label="New password" type="password" value={password} onChange={setPassword} placeholder="At least 8 characters" autoComplete="new-password" />
         <Field id="confirm" label="Type it again" type="password" value={confirm} onChange={setConfirm} placeholder="Same password" autoComplete="new-password" />
         <FormError message={error} />
         <SubmitButton loading={loading}>Save and sign in</SubmitButton>

@@ -20,6 +20,10 @@ model User {
   emailVerified DateTime?
   // Bumped by "sign out everywhere" and password resets: tokens carrying an older version stop working
   tokenVersion  Int       @default(0)
+  // When they last clicked "Upgrade to Pro" before payments open, and which billing they picked,
+  // so they can be emailed once Pro is ready
+  proInterestAt      DateTime?
+  proInterestBilling String?
   accounts  Account[]
   devices   Device[]
   memories  Memories[]

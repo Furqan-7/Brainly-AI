@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { motion } from "motion/react";
-import { AlertCircle, Check, Copy, Sparkles } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, Copy, Sparkles } from "lucide-react";
 
 import { getConversation, streamChat } from "../../services/api";
 import { ThinkingDots } from "./ThinkingDots";
@@ -59,7 +60,12 @@ export function useChat({ onAnswered, onConversation }: { onAnswered?: () => voi
             callbacks.current.onAnswered?.();
         } catch (err) {
             if (controller.signal.aborted) return;
-            patchLast((m) => ({ ...m, streaming: false, error: err instanceof Error ? err.message : "Failed to generate AI response." }));
+            patchLast((m) => ({
+                ...m,
+                streaming: false,
+                error: err instanceof Error ? err.message : "Failed to generate AI response.",
+                upgrade: (err as { upgrade?: boolean }).upgrade === true,
+            }));
         } finally {
             if (abortRef.current === controller) setBusy(false);
         }
@@ -125,9 +131,14 @@ function AssistantMessage({ message, activeN, onOpenSource }: { message: ChatMes
             </span>
 
             {message.error ? (
-                <div className="flex items-start gap-2 rounded-xl border border-error/30 bg-error/5 px-4 py-3 text-sm text-error">
+                <div className="flex flex-wrap items-start gap-x-2 gap-y-2.5 rounded-xl border border-error/30 bg-error/5 px-4 py-3 text-sm text-error">
                     <AlertCircle className="mt-0.5 size-4 flex-none" />
-                    {message.error}
+                    <span className="min-w-0 flex-1">{message.error}</span>
+                    {message.upgrade && (
+                        <Link href="/plans" className="flex flex-none items-center gap-1.5 rounded-lg bg-primary-container px-3 py-1.5 text-[13px] text-white transition-colors hover:bg-black">
+                            See plans <ArrowRight className="size-3.5" />
+                        </Link>
+                    )}
                 </div>
             ) : waiting ? (
                 <span className="flex items-center gap-2.5 text-[15px] text-on-surface-variant">

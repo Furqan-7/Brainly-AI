@@ -35,7 +35,7 @@ export default function SignupPage() {
       const err = caught as { response?: { status?: number; data?: { message?: string } } };
       const status = err?.response?.status;
       if (status === 400) setError("An account with this email already exists. Try signing in.");
-      else if (status === 411) setError("Check your details: a name of 3–20 characters, a valid email, and a password of at least 6 characters.");
+      else if (status === 411) setError("Check your details: a name of 3–20 characters, a valid email, and a password of at least 8 characters.");
       else if (status === 429) setError("Too many attempts. Wait a few minutes and try again.");
       else if (!navigator.onLine) setError("You appear to be offline. Check your connection.");
       else setError(err?.response?.data?.message ?? "Something went wrong. Please try again.");
@@ -60,7 +60,7 @@ export default function SignupPage() {
       <form onSubmit={handleCreateAccount} className="grid gap-4" noValidate>
         <Field id="username" label="Name" value={username} onChange={setUsername} placeholder="What should we call you?" autoComplete="nickname" hint="3–20 characters" />
         <Field id="email" label="Email" type="email" value={email} onChange={setEmail} placeholder="you@example.com" autoComplete="email" />
-        <Field id="password" label="Password" type="password" value={password} onChange={setPassword} placeholder="At least 6 characters" autoComplete="new-password" />
+        <Field id="password" label="Password" type="password" value={password} onChange={setPassword} placeholder="At least 8 characters" autoComplete="new-password" />
         <FormError message={error} />
         <SubmitButton loading={loading}>Create your brain</SubmitButton>
       </form>

@@ -161,7 +161,7 @@ authRouter.post("/auth/forgot-password", emailLimiter, async (req, res) => {
  */
 authRouter.post("/auth/reset-password", authLimiter, async (req, res) => {
     const parsed = resetPasswordSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(411).json({ message: "Choose a password of at least 6 characters.", success: false });
+    if (!parsed.success) return res.status(411).json({ message: "Choose a password of at least 8 characters.", success: false });
     const { token, password } = parsed.data;
 
     const userId = passwordResetUserId(token);
@@ -218,17 +218,17 @@ authRouter.get("/api/me", MiddleWhere, async (req, res) => {
     const userId = res.locals.userId;
     const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true, username: true, email: true, isPremium: true, createdAt: true, emailVerified: true, password: true },
+        select: { id: true, username: true, email: true, isPremium: true, createdAt: true, emailVerified: true, password: true, proInterestAt: true },
     });
     if (!user) {
         clearAuthCookie(req, res);
         return res.status(401).json({ message: "Not signed in", success: false });
     }
-    const { password, emailVerified, ...profile } = user;
+    const { password, emailVerified, proInterestAt, ...profile } = user;
     const { plan, memoryCount, chatsToday } = await getUsage(userId);
     return res.status(200).json({
         success: true,
-        user: { ...profile, emailVerified: Boolean(emailVerified), hasPassword: Boolean(password) },
+        user: { ...profile, emailVerified: Boolean(emailVerified), hasPassword: Boolean(password), proInterest: Boolean(proInterestAt) },
         plan,
         usage: { memoryCount, chatsToday },
     });

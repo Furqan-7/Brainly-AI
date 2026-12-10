@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { PageHeader, useShell } from "../AppShell";
 import { BrandLogo, type LogoName } from "@/app/components/brand/logos";
+import { registerProInterest } from "@/app/services/api";
 
 // Limits mirror backend/src/lib/plans.ts; prices mirror the landing page
 const PLANS = {
@@ -60,10 +61,23 @@ function Limit({ value, label, highlight }: { value: string; label: string; high
 
 /** The plans, for people who are signed in (the landing page sends them straight into the app). */
 export default function PlansPage() {
-    const { me } = useShell();
+    const { me, refreshMe } = useShell();
     const [billing, setBilling] = useState<"month" | "year">("year");
-    const [asked, setAsked] = useState(false);
+    const [request, setRequest] = useState<"idle" | "sending" | "failed">("idle");
     if (!me) return null;
+    const asked = me.user.proInterest === true;
+
+    // Payments aren't open yet: put them on the list to be emailed when Pro launches
+    const askForPro = async () => {
+        setRequest("sending");
+        try {
+            await registerProInterest(billing);
+            await refreshMe();
+            setRequest("idle");
+        } catch {
+            setRequest("failed");
+        }
+    };
 
     const pro = me.plan.name === "premium";
     const memoriesPct = me.usage.memoryCount / Math.max(me.plan.maxMemories, 1);
@@ -152,13 +166,18 @@ export default function PlansPage() {
                                 <div className="grid gap-2">
                                     <button
                                         type="button"
-                                        onClick={() => setAsked(true)}
-                                        className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary-container text-[14.5px] text-white transition-colors hover:bg-black"
+                                        onClick={askForPro}
+                                        disabled={request === "sending"}
+                                        className="flex h-11 disabled:opacity-60 items-center justify-center gap-2 rounded-xl bg-primary-container text-[14.5px] text-white transition-colors hover:bg-black"
                                     >
                                         Upgrade to Pro <ArrowRight className="size-4" />
                                     </button>
                                     <p className="text-center text-[12.5px] text-on-surface-variant" aria-live="polite">
-                                        {asked ? "Payments open soon. We'll email you as soon as Pro is ready." : "Cancel any time. Your saves always stay yours."}
+                                        {request === "failed"
+                                            ? "That didn't go through. Try again in a moment."
+                                            : asked
+                                              ? `You're on the list. We'll email ${me.user.email} as soon as Pro is ready.`
+                                              : "Cancel any time. Your saves always stay yours."}
                                     </p>
                                 </div>
                             ) : (

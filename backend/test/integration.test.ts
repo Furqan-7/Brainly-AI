@@ -508,6 +508,22 @@ describe.skipIf(!TEST_DB)("account: email, devices, export, delete (real Postgre
         expect((await call("/api/me", { cookie: out.cookie })).res.status).toBe(200);
     });
 
+    it("remembers who asked for Pro before payments open", async () => {
+        const { cookie } = await call("/signup", { method: "POST", body: json({ username: "keen", email: "keen@example.com", password: "secret12" }) });
+        expect((await (await call("/api/me", { cookie })).res.json()).user.proInterest).toBe(false);
+
+        // Signed out, or a billing choice that doesn't exist: refused
+        expect((await call("/api/account/pro-interest", { method: "POST", body: json({ billing: "year" }) })).res.status).toBe(401);
+        expect((await call("/api/account/pro-interest", { method: "POST", cookie, body: json({ billing: "weekly" }) })).res.status).toBe(411);
+
+        expect((await call("/api/account/pro-interest", { method: "POST", cookie, body: json({ billing: "year" }) })).res.status).toBe(200);
+        expect((await call("/api/account/pro-interest", { method: "POST", cookie, body: json({ billing: "month" }) })).res.status).toBe(200);
+        expect((await (await call("/api/me", { cookie })).res.json()).user.proInterest).toBe(true);
+        const user = await prisma.user.findFirstOrThrow({ where: { email: "keen@example.com" } });
+        expect(user.proInterestAt).toBeInstanceOf(Date);
+        expect(user.proInterestBilling).toBe("month");
+    });
+
     it("exports everything as a ZIP", async () => {
         const { cookie } = await call("/signup", { method: "POST", body: json({ username: "exporter", email: "export@example.com", password: "secret12" }) });
         const user = await prisma.user.findFirstOrThrow({ where: { email: "export@example.com" } });

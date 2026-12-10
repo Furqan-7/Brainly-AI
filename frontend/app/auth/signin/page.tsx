@@ -35,7 +35,7 @@ export default function SignInPage() {
       const status = err?.response?.status;
       if (status === 400) setError("No account found with that email address.");
       else if (status === 402) setError("Incorrect password. Try again, or use “Forgot password?” to choose a new one.");
-      else if (status === 411) setError("Enter a valid email and a password of at least 6 characters.");
+      else if (status === 411) setError("Enter a valid email and your password.");
       else if (status === 429) setError("Too many attempts. Wait a few minutes and try again.");
       else if (!navigator.onLine) setError("You appear to be offline. Check your connection.");
       else setError(err?.response?.data?.message ?? "Something went wrong. Please try again.");

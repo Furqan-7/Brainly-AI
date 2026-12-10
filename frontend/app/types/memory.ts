@@ -110,6 +110,8 @@ export interface ChatMessage {
     sources?: Source[];
     streaming?: boolean;
     error?: string;
+    /** The error is a plan limit, so the plans page is offered */
+    upgrade?: boolean;
 }
 
 export interface ConversationSummary {
@@ -136,6 +138,8 @@ export interface Me {
         emailVerified: boolean;
         /** False for Google / GitHub-only accounts */
         hasPassword: boolean;
+        /** Already asked to be told when Pro launches */
+        proInterest?: boolean;
     };
     plan: Plan;
     usage: { memoryCount: number; chatsToday: number };

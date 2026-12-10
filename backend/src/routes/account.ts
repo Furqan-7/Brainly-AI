@@ -8,7 +8,7 @@ import { MiddleWhere } from "../MiddleWhere";
 import { clearAuthCookie, setAuthCookie, signToken } from "../lib/auth";
 import { deleteStoredFile, openStoredFile } from "../lib/storage";
 import { log } from "../lib/logger";
-import { deleteAccountSchema } from "../types";
+import { deleteAccountSchema, proInterestSchema } from "../types";
 
 export const accountRouter: Router = Router();
 
@@ -47,6 +47,23 @@ accountRouter.post("/api/account/sign-out-everywhere", MiddleWhere, async (req, 
     });
     if (!res.locals.deviceId) setAuthCookie(req, res, signToken(user.id, user.username, { tokenVersion: user.tokenVersion }));
     else clearAuthCookie(req, res);
+    return res.status(200).json({ success: true });
+});
+
+// ─── Pro waiting list ────────────────────────────────────────────────────────
+
+/**
+ * "Upgrade to Pro" before payments are open: remember who asked (and for which billing) so they
+ * can be emailed when Pro launches. Asking again just updates the choice.
+ */
+accountRouter.post("/api/account/pro-interest", MiddleWhere, async (req, res) => {
+    const parsed = proInterestSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(411).json({ message: "Choose monthly or yearly billing", success: false });
+    await prisma.user.update({
+        where: { id: res.locals.userId },
+        data: { proInterestAt: new Date(), proInterestBilling: parsed.data.billing },
+    });
+    log("info", "pro interest", { userId: res.locals.userId, billing: parsed.data.billing });
     return res.status(200).json({ success: true });
 });
 
