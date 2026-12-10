@@ -199,6 +199,11 @@ authRouter.post("/logout", (req, res) => {
     return res.status(200).json({ success: true });
 });
 
+/** Cheap "is this session valid?" check for the web app's server (e.g. website previews). */
+authRouter.get("/api/session", MiddleWhere, (_req, res) => {
+    res.set("Cache-Control", "no-store").status(204).end();
+});
+
 authRouter.get("/api/me", MiddleWhere, async (req, res) => {
     const userId = res.locals.userId;
     const user = await prisma.user.findUnique({
