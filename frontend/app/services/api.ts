@@ -160,6 +160,25 @@ export interface ImportResult {
     overLimit: number;
 }
 
+/** What a link is before saving it: type, title, author, picture, and whether it's already saved. */
+export interface LinkPreview {
+    url: string;
+    type: string;
+    title?: string | null;
+    author?: string | null;
+    siteName?: string | null;
+    description?: string | null;
+    /** An image URL or a data: URL */
+    image?: string | null;
+    duplicate?: { id: number; title: string } | null;
+    /** Set when the link can't be saved as it is (e.g. not a real Instagram Reel link) */
+    error?: string;
+}
+
+export async function previewLinks(urls: string[], signal?: AbortSignal): Promise<LinkPreview[]> {
+    return (await api.post("/api/content/preview", { urls }, { signal })).data.previews ?? [];
+}
+
 /** Imports notes (Notion, Google Docs, Markdown) and bookmarks (browsers, Pocket, Raindrop, Instapaper). */
 export async function importFiles(files: File[], collectionId?: number): Promise<ImportResult> {
     const form = new FormData();

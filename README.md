@@ -263,12 +263,14 @@ All `/api/*` routes need the session cookie (web app) or `Authorization: Bearer 
 | POST | `/auth/forgot-password`, `/auth/reset-password` | Email a reset link; set a new password from it (signs out every other session) |
 | POST | `/auth/verify-email`, `/api/account/verify-email` | Confirm the email from its link; send the link again |
 | GET | `/api/me` | Current user, plan and usage |
+| GET | `/api/session` | 204 when the session is valid (a cheap check, used by website previews) |
 | POST | `/api/extension-token` | Long-lived token for the browser extension (each one is a connected device) |
 | GET / DELETE | `/api/devices[/:id]` | Connected extensions; sign one out (`current` = the caller) |
 | POST | `/api/account/sign-out-everywhere` | Sign out every other browser and extension |
 | GET | `/api/account/export` | ZIP of everything saved: JSON, notes as Markdown, uploaded files |
 | DELETE | `/api/account` | Delete the account and all its data (`confirm`: the email, plus `password` if set) |
 | POST | `/api/content` | Save a link, note or file (`type` is detected for YouTube, Instagram, TikTok and X links) |
+| POST | `/api/content/preview` | Look at up to 20 links before saving: type, title, author, picture, and whether each is already saved |
 | POST | `/api/import` | Import Notion, Google Docs or Markdown files as notes |
 | GET | `/api/content` | List memories: `view`, `types`, `q`, `tag`, `collectionId`, `sort` (`newest` / `oldest`), `cursor`, `limit` |
 | GET | `/api/content/counts` | Totals per type, starred, archived and added this week |
@@ -279,6 +281,7 @@ All `/api/*` routes need the session cookie (web app) or `Authorization: Bearer 
 | POST | `/api/content/:id/review` | Spaced-repetition review result |
 | GET / POST | `/api/content/duplicates`, `/api/content/merge` | Find and merge duplicates |
 | GET | `/api/files/:id` | Download an uploaded file |
+| GET | `/api/thumbnails/:id` | Stored thumbnail of an Instagram Reel or TikTok |
 | GET | `/api/tags` | Tags with counts |
 | POST | `/api/chat/stream` | Ask, streamed as Server-Sent Events (`meta` → `token`… → `done`) |
 | POST | `/api/chat` | Ask (single JSON response) |

@@ -6,14 +6,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowDownUp, Loader2, Plus, Search, X } from "lucide-react";
 import { useMemories } from "@/app/hooks/useMemories";
 import { ContentGrid } from "@/app/components/memory/ContentGrid";
+import { BRAND_COLORS, BrandLogo, type LogoName } from "@/app/components/brand/logos";
 import { RediscoverPanel } from "@/app/components/memory/RediscoverPanel";
 import type { MemoryCounts, MemorySort, MemoryType, MemoryView } from "@/app/types/memory";
 import { collectionColor, MEMORIES_CHANGED, PageHeader, useShell } from "../AppShell";
 
-const TABS: { label: string; types?: MemoryType[] }[] = [
+const TABS: { label: string; types?: MemoryType[]; logos?: LogoName[] }[] = [
     { label: "All" },
-    { label: "Videos", types: ["youtube", "reel", "tiktok"] },
-    { label: "Posts", types: ["tweet"] },
+    { label: "Videos", types: ["youtube", "reel", "tiktok"], logos: ["YouTube", "Instagram", "TikTok"] },
+    { label: "Posts", types: ["tweet"], logos: ["X"] },
     { label: "Pages", types: ["url"] },
     { label: "Notes", types: ["note", "audio"] },
     { label: "Files", types: ["pdf", "image"] },
@@ -156,6 +157,11 @@ function Library() {
                                 onClick={() => setTab(t.label)}
                                 className={`flex flex-none items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13.5px] transition-colors cursor-pointer ${on ? "bg-surface-container-lowest font-semibold text-on-surface shadow-[0_1px_3px_rgba(0,0,0,0.08)]" : "text-on-surface-variant hover:text-on-surface"}`}
                             >
+                                {t.logos && (
+                                    <span className="flex items-center gap-0.5" aria-hidden="true">
+                                        {t.logos.map((l) => <BrandLogo key={l} name={l} color={BRAND_COLORS[l]} className="size-3" />)}
+                                    </span>
+                                )}
                                 {t.label}
                                 {n !== undefined && t.types && <span className="text-[11.5px] font-normal tabular-nums text-on-surface-variant/70">{n}</span>}
                             </button>

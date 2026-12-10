@@ -8,7 +8,7 @@ import { fileUrl, getMemoryStatuses, thumbnailSrc } from "../../services/api";
 import { plainText } from "../../lib/markdown";
 import { NoteMarkdown } from "../memory/NoteMarkdown";
 import { CardBody } from "../memory/MemoryCard";
-import { TYPE_META } from "../memory/typeMeta";
+import { memoryIcon, TYPE_META } from "../memory/typeMeta";
 import { embedUrl, sourceHref } from "./SourceCard";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -99,7 +99,10 @@ function Thumb({ src, className, fallback = null }: { src: string | null; classN
     return <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} className={className} />;
 }
 
-function TypeDot({ type }: { type: string }) {
+/** The platform's logo when it has one (YouTube, Instagram, Reddit…), otherwise a coloured dot. */
+function TypeDot({ type, url }: { type: string; url?: string | null }) {
+    const { Icon, color, brand } = memoryIcon(type, url);
+    if (brand) return <Icon className={`size-3 ${color}`} />;
     return <span className="inline-block size-2 flex-none rounded-[2px]" style={{ backgroundColor: typeColor(type) }} />;
 }
 
@@ -251,7 +254,7 @@ export function SourceTile({ source, active = false, onOpen }: { source: Source;
             </span>
             <span className="grid gap-1 px-3 pt-2.5 pb-3">
                 <span className="flex min-w-0 items-center gap-1.5 text-[10px] tracking-[0.08em] text-on-surface-variant uppercase">
-                    <TypeDot type={source.type} />
+                    <TypeDot type={source.type} url={source.source_url} />
                     <span className="truncate">
                         {meta?.label ?? source.type}
                         {detail && <span className="normal-case tracking-normal"> · {detail}</span>}
@@ -533,7 +536,7 @@ export function SourceViewer({ sources, activeN, onSelect, onClose }: { sources:
                     <header className="flex items-start justify-between gap-3 border-b border-outline-variant bg-surface-container-lowest px-5 py-4">
                         <div className="grid min-w-0 gap-1">
                             <span className="flex items-center gap-1.5 text-[10.5px] tracking-[0.08em] text-on-surface-variant uppercase">
-                                <TypeDot type={source.type} />
+                                <TypeDot type={source.type} url={source.source_url} />
                                 Source {source.n} · {TYPE_META[source.type as keyof typeof TYPE_META]?.label ?? source.type}
                                 {detail && <span className="normal-case tracking-normal">· {detail}</span>}
                             </span>

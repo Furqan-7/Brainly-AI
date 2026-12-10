@@ -9,9 +9,9 @@ export interface TikTokInfo {
 }
 
 /** TikTok's public oEmbed endpoint gives caption, author and thumbnail without a login. */
-export async function fetchTikTokOembed(url: string): Promise<{ caption: string; author: string; thumbnail: string | null }> {
+export async function fetchTikTokOembed(url: string, timeoutMs?: number): Promise<{ caption: string; author: string; thumbnail: string | null }> {
     try {
-        const { data } = await safeGet(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`);
+        const { data } = await safeGet(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`, timeoutMs ? { timeout: timeoutMs } : {});
         return {
             caption: data?.title ?? "",
             author: data?.author_unique_id ?? data?.author_name ?? "",

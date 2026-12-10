@@ -13,6 +13,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { SectionHead, Wrap } from "./ui";
 import { Reveal } from "./motion";
+import { BrandLogo } from "./logos";
 
 /* ── Example data (labelled "Example" in the window) ─────── */
 
@@ -180,7 +181,7 @@ function Thumb({ s }: { s: Source }) {
     if (s.kind === "video")
         return (
             <span className="relative grid size-full place-items-center" style={{ background: s.cover }}>
-                <span className="grid h-[15px] w-[21px] place-items-center rounded-[4px] bg-[#e62117] text-white"><PlayGlyph className="size-2" /></span>
+                <BrandLogo name="YouTube" color="#FF0000" className="h-[17px] w-[24px] drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]" />
                 <span className="absolute right-1 bottom-1 rounded-[2px] bg-black/75 px-[3px] text-[7px] text-white">{s.length}</span>
             </span>
         );
@@ -287,7 +288,7 @@ function Viewer({ s }: { s: Source }) {
         return (
             <div className="grid gap-4">
                 <div className="relative grid aspect-video place-items-center overflow-hidden rounded-xl" style={{ background: s.cover }}>
-                    <span className="grid h-10 w-14 place-items-center rounded-[10px] bg-[#e62117] text-white shadow-lg"><PlayGlyph className="size-4" /></span>
+                    <BrandLogo name="YouTube" color="#FF0000" className="h-10 w-14 drop-shadow-lg" />
                     <span className="absolute right-2 bottom-2 rounded bg-black/80 px-1.5 py-0.5 text-[10.5px] text-white tabular-nums">{s.length}</span>
                     <span className="absolute bottom-2 left-2 rounded-full bg-white px-2 py-[3px] text-[10.5px] font-medium text-lp-ink">Starts at {s.at}</span>
                 </div>
@@ -432,7 +433,11 @@ export function AskDemo() {
                                                 </span>
                                                 <span className="min-w-0">
                                                     <strong className="block truncate text-[13px] leading-[1.3] font-semibold">{s.title}</strong>
-                                                    <span className="block truncate text-[11.5px] text-lp-muted">{s.meta}</span>
+                                                    <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-lp-muted">
+                                                        {s.kind === "reel" && <BrandLogo name="Instagram" color="#E4405F" className="size-3" />}
+                                                        {s.kind === "video" && <BrandLogo name="YouTube" color="#FF0000" className="size-3" />}
+                                                        <span className="truncate">{s.meta}</span>
+                                                    </span>
                                                 </span>
                                             </button>
                                         ))}

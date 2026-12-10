@@ -2,17 +2,21 @@
 
 import { Play } from "lucide-react";
 import type { Memory } from "../../types/memory";
-import { TYPE_META } from "./typeMeta";
+import { memoryIcon, TYPE_META } from "./typeMeta";
 
-/** Small coloured icon + "YouTube · Edmund Yong" line at the top of a card's text */
+/** The platform's logo (or the type's icon on a coloured chip) + "YouTube · Edmund Yong" at the top of a card's text */
 export function SourceLine({ memory, label, detail }: { memory: Memory; label?: string; detail?: string | null }) {
     const meta = TYPE_META[memory.type] ?? TYPE_META.note;
-    const Icon = meta.icon;
+    const { Icon, color, brand } = memoryIcon(memory.type, memory.source_url);
     return (
         <p className="mb-1.5 flex min-w-0 items-center gap-1.5 text-[12px] text-on-surface-variant">
-            <span className={`grid size-4 flex-none place-items-center rounded-[5px] text-white ${meta.chip}`}>
-                <Icon className="size-2.5" strokeWidth={2.5} />
-            </span>
+            {brand ? (
+                <Icon className={`size-4 ${color}`} />
+            ) : (
+                <span className={`grid size-4 flex-none place-items-center rounded-[5px] text-white ${meta.chip}`}>
+                    <Icon className="size-2.5" strokeWidth={2.5} />
+                </span>
+            )}
             <span className="truncate">
                 {label ?? meta.label}
                 {detail ? ` · ${detail}` : ""}

@@ -25,11 +25,12 @@ export function parseReelDescription(description: string): { caption: string; au
 }
 
 /** Reads the reel's public page for its caption, author, thumbnail and video file (no transcript). */
-export async function fetchReelPage(url: string): Promise<{ caption: string; author: string; thumbnail: string | null; videoUrl: string | null }> {
+export async function fetchReelPage(url: string, timeoutMs?: number): Promise<{ caption: string; author: string; thumbnail: string | null; videoUrl: string | null }> {
     try {
         const { data } = await safeGet<string>(url, {
             headers: { "User-Agent": CRAWLER_UA, "Accept-Language": "en-US,en;q=0.9" },
             responseType: "text",
+            ...(timeoutMs ? { timeout: timeoutMs } : {}),
         });
         const $ = cheerio.load(data);
         const og = (prop: string) => $(`meta[property="og:${prop}"]`).attr("content")?.trim() ?? "";

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Brain, ExternalLink, Loader2 } from "lucide-react";
 import { getPublicCollection, fileUrl, thumbnailSrc } from "../../services/api";
-import { TYPE_META } from "../../components/memory/typeMeta";
+import { memoryIcon, TYPE_META } from "../../components/memory/typeMeta";
 import type { PublicMemory } from "../../types/memory";
 
 /** Public, read-only view of a shared collection — no sign-in needed. */
@@ -52,7 +52,7 @@ export default function PublicCollectionPage() {
                         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
                             {collection.memories.map((m) => {
                                 const meta = TYPE_META[m.type];
-                                const Icon = meta.icon;
+                                const { Icon, color } = memoryIcon(m.type, m.source_url);
                                 const href = m.source_url ?? (m.has_file ? fileUrl(m.id) : null);
                                 return (
                                     <div key={m.id} className="bg-surface-container-low border border-outline-variant/10 rounded-xl overflow-hidden flex flex-col">
@@ -62,7 +62,7 @@ export default function PublicCollectionPage() {
                                         )}
                                         <div className="p-4 space-y-2 flex-1">
                                             <div className="flex items-center gap-1.5 text-[9px] font-bold tracking-widest uppercase text-on-surface-variant">
-                                                <Icon className={`w-3 h-3 ${meta.color}`} /> {meta.label}
+                                                <Icon className={`w-3 h-3 ${color}`} /> {meta.label}
                                             </div>
                                             <h2 className="text-sm font-bold leading-snug">{m.title}</h2>
                                             {(m.summary || m.description) && (
