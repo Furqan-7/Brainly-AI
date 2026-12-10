@@ -15,7 +15,7 @@ import type { ImportedLink } from "../ingest/bookmarks";
 import { cleanTitle, needsAutoTitle, provisionalTitle } from "../lib/memoryTitle";
 import { cleanTags } from "../ingest/enrich";
 import { assertSafeUrlShape } from "../lib/safeFetch";
-import { deleteStoredFile, persistUpload, sendStoredFile, streamStoredFile, TMP_UPLOAD_DIR } from "../lib/storage";
+import { deleteStoredFile, persistUpload, sendStoredFile, TMP_UPLOAD_DIR } from "../lib/storage";
 import { canAddMemories, getUsage } from "../lib/plans";
 import { wakeWorker } from "../worker";
 import { log } from "../lib/logger";
@@ -515,40 +515,44 @@ contentRouter.get("/api/files/:id", async (req, res, next) => {
 
 /**
  * Serves our stored copy of a reel or TikTok thumbnail (their CDN links expire and Instagram's
- * can't be shown on other sites). Never waits on Instagram or TikTok: a video saved before copies
- * were kept answers 404 at once (the card shows its icon) and gets a copy in the background.
+ * can't be shown on other sites). Never waits on Instagram or TikTok: a video without a copy
+ * answers 404 at once (the card shows its icon) and gets one in the background.
  */
-contentRouter.get("/api/thumbnails/:id", async (req, res, next) => {
+contentRouter.get("/api/thumbnails/:id", async (req, res) => {
     const id = Number(req.params.id);
     const memory = Number.isInteger(id) && id > 0
         ? await prisma.memories.findUnique({
             where: { id },
-            select: { type: true, metadata: true, userId: true, collections: { where: { shareSlug: { not: null } }, select: { id: true } } },
+            select: {
+                type: true, metadata: true, userId: true,
+                thumbnail: { select: { data: true, mime: true, createdAt: true } },
+                collections: { where: { shareSlug: { not: null } }, select: { id: true } },
+            },
         })
         : null;
-    // Cached briefly, so a page full of old reels doesn't ask again on every view
-    const notFound = () => res.status(404).set("Cache-Control", "private, max-age=300").json({ message: "Thumbnail not found", success: false });
+    // Cached for a moment only, so the picture shows soon after the background fetch
+    const notFound = () => res.status(404).set("Cache-Control", "private, max-age=30").json({ message: "Thumbnail not found", success: false });
     if (!memory || !STORED_THUMBNAIL_TYPES.has(memory.type)) return notFound();
 
-    const send = async () => {
-        const meta = (memory.metadata ?? {}) as Record<string, any>;
-        if (!meta.thumbnail_file) {
-            if (shouldBackfill(meta)) queueThumbnailBackfill(id);
+    const send = () => {
+        const thumb = memory.thumbnail;
+        if (!thumb) {
+            if (shouldBackfill((memory.metadata ?? {}) as Record<string, unknown>)) queueThumbnailBackfill(id);
             return notFound();
         }
-        try {
-            // A memory's thumbnail never changes once stored
-            await streamStoredFile(res, meta.thumbnail_file, 7 * 24 * 60 * 60);
-        } catch (e) {
-            next(e);
-        }
+        // Replaced only when the memory is saved again, so it's safe to cache for a week
+        res.set("Cache-Control", "private, max-age=604800");
+        res.set("ETag", `"t${id}-${thumb.createdAt.getTime()}"`);
+        res.set("X-Content-Type-Options", "nosniff");
+        if (req.fresh) return res.status(304).end();
+        return res.type(thumb.mime).send(Buffer.from(thumb.data));
     };
 
     if (memory.collections.length > 0) return send();
     // Private memory — require the owner's session
     await MiddleWhere(req, res, async () => {
         if (res.locals.userId !== memory.userId) return notFound();
-        await send();
+        send();
     });
 });
 
