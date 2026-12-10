@@ -114,6 +114,22 @@ export async function deleteStoredFile(filePath: string | null | undefined) {
     }
 }
 
+/**
+ * Streams the file itself (never a redirect), so the browser can cache it for `maxAgeSeconds`.
+ * Used for small images such as thumbnails; a cached redirect to a signed S3 URL would break
+ * once that URL expired.
+ */
+export async function streamStoredFile(res: Response, filePath: string, maxAgeSeconds: number) {
+    res.set("Cache-Control", `private, max-age=${maxAgeSeconds}`);
+    if (!filePath.startsWith("s3:")) return res.sendFile(localPath(filePath));
+
+    const obj = await s3!.send(new GetObjectCommand({ Bucket: bucket, Key: filePath.slice(3) }));
+    if (obj.ContentType) res.type(obj.ContentType);
+    if (obj.ContentLength) res.set("Content-Length", String(obj.ContentLength));
+    if (obj.ETag) res.set("ETag", obj.ETag);
+    (obj.Body as Readable).on("error", () => res.destroy()).pipe(res);
+}
+
 /** Sends the file to the client: streamed from disk, or a short-lived signed S3 URL. */
 export async function sendStoredFile(res: Response, filePath: string) {
     if (filePath.startsWith("s3:")) {

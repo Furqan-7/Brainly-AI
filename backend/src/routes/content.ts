@@ -15,11 +15,11 @@ import type { ImportedLink } from "../ingest/bookmarks";
 import { cleanTitle, needsAutoTitle, provisionalTitle } from "../lib/memoryTitle";
 import { cleanTags } from "../ingest/enrich";
 import { assertSafeUrlShape } from "../lib/safeFetch";
-import { deleteStoredFile, persistUpload, sendStoredFile, TMP_UPLOAD_DIR } from "../lib/storage";
+import { deleteStoredFile, persistUpload, sendStoredFile, streamStoredFile, TMP_UPLOAD_DIR } from "../lib/storage";
 import { canAddMemories, getUsage } from "../lib/plans";
 import { wakeWorker } from "../worker";
 import { log } from "../lib/logger";
-import { freshThumbnailUrl, saveThumbnail, STORED_THUMBNAIL_TYPES } from "../ingest/thumbnail";
+import { queueThumbnailBackfill, shouldBackfill, STORED_THUMBNAIL_TYPES } from "../ingest/thumbnail";
 
 export const contentRouter: Router = Router();
 
@@ -486,39 +486,30 @@ contentRouter.get("/api/files/:id", async (req, res, next) => {
 
 /**
  * Serves our stored copy of a reel or TikTok thumbnail (their CDN links expire and Instagram's
- * can't be shown on other sites). Memories saved before copies were kept get one on first view.
+ * can't be shown on other sites). Never waits on Instagram or TikTok: a video saved before copies
+ * were kept answers 404 at once (the card shows its icon) and gets a copy in the background.
  */
 contentRouter.get("/api/thumbnails/:id", async (req, res, next) => {
     const id = Number(req.params.id);
-    const memory = Number.isInteger(id)
+    const memory = Number.isInteger(id) && id > 0
         ? await prisma.memories.findUnique({
             where: { id },
-            select: { type: true, source_url: true, metadata: true, userId: true, collections: { where: { shareSlug: { not: null } }, select: { id: true } } },
+            select: { type: true, metadata: true, userId: true, collections: { where: { shareSlug: { not: null } }, select: { id: true } } },
         })
         : null;
-    const notFound = () => res.status(404).set("Cache-Control", "no-store").json({ message: "Thumbnail not found", success: false });
+    // Cached briefly, so a page full of old reels doesn't ask again on every view
+    const notFound = () => res.status(404).set("Cache-Control", "private, max-age=300").json({ message: "Thumbnail not found", success: false });
     if (!memory || !STORED_THUMBNAIL_TYPES.has(memory.type)) return notFound();
 
     const send = async () => {
+        const meta = (memory.metadata ?? {}) as Record<string, any>;
+        if (!meta.thumbnail_file) {
+            if (shouldBackfill(meta)) queueThumbnailBackfill(id);
+            return notFound();
+        }
         try {
-            const meta = (memory.metadata ?? {}) as Record<string, any>;
-            let file: string | null = meta.thumbnail_file ?? null;
-            if (!file) {
-                // The saved CDN link may still work; if not, ask the source for a fresh one
-                file = (await saveThumbnail(meta.thumbnail_url)) ?? (await saveThumbnail(await freshThumbnailUrl(memory.type, memory.source_url)));
-                if (!file) return notFound();
-                // Merge into the latest metadata so a concurrent edit isn't lost
-                const latest = await prisma.memories.findUnique({ where: { id }, select: { metadata: true } });
-                const latestMeta = (latest?.metadata ?? {}) as Record<string, any>;
-                if (latestMeta.thumbnail_file) {
-                    await deleteStoredFile(file);
-                    file = latestMeta.thumbnail_file as string;
-                } else {
-                    await prisma.memories.update({ where: { id }, data: { metadata: { ...latestMeta, thumbnail_file: file } } });
-                }
-            }
-            res.set("Cache-Control", "private, max-age=86400");
-            await sendStoredFile(res, file);
+            // A memory's thumbnail never changes once stored
+            await streamStoredFile(res, meta.thumbnail_file, 7 * 24 * 60 * 60);
         } catch (e) {
             next(e);
         }
