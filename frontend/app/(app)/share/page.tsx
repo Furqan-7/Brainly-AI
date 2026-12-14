@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
-import { AlertCircle, Check, Loader2, Pencil, Play, Plus, Sparkles } from "lucide-react";
+import { AlertCircle, Check, Folder, Loader2, Pencil, Play, Plus, Sparkles } from "lucide-react";
 import axios from "axios";
 import {
     addMemory, addToCollection, createCollection, deleteMemory, errorMessage, getCollections, getMemoryStatuses,
@@ -189,7 +189,7 @@ function Share() {
 
 const VIDEO_TYPES = new Set(["youtube", "reel", "tiktok"]);
 
-/** The saved screen: a preview of what was saved, folders to put it in, and an optional note. */
+/** The saved screen: what was saved, folders to drop it in, and an optional note. */
 function SavedView({ id, memory, onUndone }: { id: number; memory: Memory | null; onUndone: () => void }) {
     const router = useRouter();
     // null until the user types: until then show what's already saved with it (e.g. the words
@@ -206,7 +206,7 @@ function SavedView({ id, memory, onUndone }: { id: number; memory: Memory | null
     const meta = memory ? TYPE_META[memory.type as keyof typeof TYPE_META] : null;
     const { Icon } = memoryIcon(memory?.type ?? "note", memory?.source_url);
     const isVideo = !!memory && VIDEO_TYPES.has(memory.type);
-    // Until Brainly has read it, the title is just the link: don't show that as a headline
+    // Until Brainly has read it, the title is just the link: don't show that
     const title = reading && memory?.metadata?.auto_title ? null : memory?.title;
 
     const lastSaved = useRef<string | null>(null);
@@ -219,10 +219,10 @@ function SavedView({ id, memory, onUndone }: { id: number; memory: Memory | null
         });
     };
 
-    const finish = async (href: string) => {
+    const done = async () => {
         setBusy(true);
         await saveNote();
-        router.push(href);
+        router.push("/library");
     };
 
     const undo = async () => {
@@ -237,80 +237,69 @@ function SavedView({ id, memory, onUndone }: { id: number; memory: Memory | null
     };
 
     return (
-        <div className="grid gap-5">
-            <div className="flex items-center justify-between gap-3">
-                <motion.span
-                    initial={{ scale: 0.85, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: "spring", stiffness: 400, damping: 22 }}
-                    className="inline-flex items-center gap-2 rounded-full bg-secondary-container py-1.5 pr-3.5 pl-1.5 text-[13.5px] font-semibold text-on-secondary-fixed"
-                >
-                    <span className="grid size-5 place-items-center rounded-full bg-secondary text-white">
-                        <Check className="size-3" strokeWidth={3} />
-                    </span>
-                    Saved to your brain
-                </motion.span>
-                <button type="button" onClick={undo} disabled={busy} className="rounded-lg px-2 py-1 text-[13px] text-on-surface-variant hover:text-on-surface disabled:opacity-50">
+        <div className="grid gap-6">
+            <div className="relative grid justify-items-center gap-3 text-center">
+                <button type="button" onClick={undo} disabled={busy} className="absolute top-0 right-0 rounded-lg px-2 py-1 text-[13px] text-on-surface-variant hover:text-on-surface disabled:opacity-50">
                     Undo
                 </button>
-            </div>
 
-            <div className="rounded-[20px] border border-outline-variant/70 bg-surface-container-lowest p-2.5 shadow-[0_24px_50px_-36px_rgba(60,35,20,0.55)]">
-                {thumb ? (
-                    <div className="relative aspect-video overflow-hidden rounded-2xl bg-surface-container-high">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={thumb} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
-                        {meta && (
-                            <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/55 py-1 pr-2.5 pl-1.5 text-[11.5px] font-semibold text-white backdrop-blur">
+                {/* The save as a little card dropping onto the stack */}
+                <div className="relative mt-2 h-[136px] w-[200px]">
+                    <span className="absolute inset-x-[18px] top-[10px] -bottom-2 -rotate-5 rounded-2xl bg-surface-container-highest" />
+                    <motion.div
+                        initial={{ y: -24, rotate: -6, opacity: 0 }}
+                        animate={{ y: 0, rotate: 2, opacity: 1 }}
+                        transition={{ type: "spring", stiffness: 260, damping: 20 }}
+                        className="absolute inset-0 overflow-hidden rounded-2xl bg-surface-container-high shadow-[0_20px_40px_-18px_rgba(60,35,20,0.6)]"
+                    >
+                        {thumb ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={thumb} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
+                        ) : (
+                            <span className="grid size-full place-items-center">
+                                {meta ? <Icon className={`size-10 ${meta.color}`} /> : <Sparkles className="size-10 text-primary" />}
+                            </span>
+                        )}
+                        {thumb && meta && (
+                            <span className="absolute top-2 left-2 flex items-center gap-1.5 rounded-full bg-black/55 py-1 pr-2.5 pl-1.5 text-[11px] font-semibold text-white backdrop-blur">
                                 <span className="grid size-4 place-items-center rounded-[5px] bg-white">
                                     <Icon className={`size-3 ${meta.color}`} />
                                 </span>
                                 {meta.label}
                             </span>
                         )}
-                        {isVideo && (
-                            <span className="absolute top-1/2 left-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow-lg">
-                                <Play className="ml-0.5 size-5 fill-on-surface text-on-surface" />
+                        {thumb && isVideo && (
+                            <span className="absolute top-1/2 left-1/2 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow-lg">
+                                <Play className="ml-0.5 size-4.5 fill-on-surface text-on-surface" />
                             </span>
                         )}
-                    </div>
-                ) : (
-                    <div className="flex items-center gap-3 rounded-2xl bg-surface p-3">
-                        <span className="grid size-12 flex-none place-items-center rounded-xl bg-surface-container-high">
-                            {meta ? <Icon className={`size-6 ${meta.color}`} /> : <Sparkles className="size-6 text-primary" />}
-                        </span>
-                        <span className="text-[11px] font-semibold tracking-[0.08em] text-on-surface-variant uppercase">{meta?.label ?? "Saving"}</span>
-                    </div>
-                )}
-
-                <div className="grid gap-2 px-1.5 pt-3 pb-1">
-                    {title ? (
-                        <h1 className="font-headline text-[21px] leading-snug font-medium [overflow-wrap:anywhere]">{title}</h1>
-                    ) : (
-                        <div className="h-6 w-3/4 animate-pulse rounded-md bg-surface-container-high" />
-                    )}
-                    {memory?.summary ? (
-                        <p className="line-clamp-3 text-[13.5px] leading-relaxed text-on-surface-variant">{memory.summary}</p>
-                    ) : reading ? (
-                        <p className="flex items-center gap-1.5 text-[13px] text-on-surface-variant">
-                            <Loader2 className="size-3.5 animate-spin" /> Reading it and adding a summary and tags…
-                        </p>
-                    ) : memory?.status === "failed" ? (
-                        <p className="text-[13px] text-on-surface-variant">Saved, but Brainly couldn&apos;t read it yet. It will try again.</p>
-                    ) : null}
-                    {!!memory?.tags.length && (
-                        <div className="flex flex-wrap gap-1.5">
-                            {memory.tags.slice(0, 4).map((t) => (
-                                <span key={t} className="rounded-full bg-surface-container-high px-2.5 py-1 text-[11.5px] text-on-surface-variant">#{t}</span>
-                            ))}
-                        </div>
-                    )}
+                    </motion.div>
+                    <motion.span
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        transition={{ type: "spring", stiffness: 400, damping: 16, delay: 0.25 }}
+                        className="absolute -right-2.5 -bottom-2.5 z-10 grid size-10 place-items-center rounded-full border-[3px] border-surface bg-secondary text-white"
+                    >
+                        <Check className="size-4.5" strokeWidth={3} />
+                    </motion.span>
                 </div>
+
+                <h1 className="mt-2 font-headline text-[27px] leading-tight font-medium">Saved to your brain</h1>
+                {reading ? (
+                    <span className="inline-flex items-center gap-2 rounded-full bg-surface-container px-3 py-1.5 text-[12.5px] text-on-surface-variant">
+                        <span className="size-1.5 animate-pulse rounded-full bg-primary shadow-[0_0_0_3px_var(--color-tertiary-container)]" />
+                        Reading it and adding a summary…
+                    </span>
+                ) : memory?.status === "failed" ? (
+                    <p className="max-w-xs text-[13.5px] text-on-surface-variant">Saved, but Brainly couldn&apos;t read it yet. It will try again.</p>
+                ) : (
+                    <p className="line-clamp-2 max-w-xs text-[14px] leading-snug text-on-surface-variant [overflow-wrap:anywhere]">{title}</p>
+                )}
             </div>
 
             <FolderPicker memoryId={id} memory={memory} />
 
-            {noteOpen ? (
+            {noteOpen && (
                 <textarea
                     autoFocus
                     rows={3}
@@ -319,45 +308,44 @@ function SavedView({ id, memory, onUndone }: { id: number; memory: Memory | null
                     onBlur={() => void saveNote()}
                     aria-label="Note"
                     placeholder="Why are you saving this? It helps you find it later."
-                    className="w-full resize-none rounded-2xl border border-outline-variant bg-surface px-3.5 py-3 text-[14.5px] outline-none focus:border-on-surface/40"
+                    className="w-full resize-none rounded-2xl border border-outline-variant bg-surface-container-lowest px-3.5 py-3 text-[14.5px] outline-none focus:border-on-surface/40"
                 />
-            ) : (
-                <button
-                    type="button"
-                    onClick={() => setNoteOpen(true)}
-                    className="flex h-12 items-center gap-2.5 rounded-2xl bg-surface-container px-3.5 text-left text-[14px] text-on-surface-variant hover:text-on-surface"
-                >
-                    <Pencil className="size-4 flex-none" />
-                    <span className="truncate">{note.trim() ? note : "Add a note: why are you saving this?"}</span>
-                </button>
             )}
 
-            <div className="flex gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
                 <button
                     type="button"
-                    onClick={() => finish("/library")}
-                    disabled={busy}
-                    className="flex h-12 flex-1 items-center justify-center rounded-2xl bg-primary-container text-[15px] font-semibold text-white hover:bg-black disabled:opacity-70"
+                    onClick={() => setNoteOpen((o) => !o)}
+                    aria-expanded={noteOpen}
+                    className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-outline-variant bg-surface-container-lowest text-[15px] font-semibold hover:border-on-surface"
                 >
-                    {busy ? <Loader2 className="size-4 animate-spin" /> : "Done"}
+                    <Pencil className="size-4" /> {note.trim() ? "Edit note" : "Note"}
                 </button>
                 <button
                     type="button"
-                    onClick={() => finish("/chat")}
+                    onClick={done}
                     disabled={busy}
-                    aria-label="Ask your brain"
-                    title="Ask your brain"
-                    className="grid size-12 place-items-center rounded-2xl border border-outline-variant bg-surface-container-lowest hover:border-on-surface disabled:opacity-70"
+                    className="flex h-12 items-center justify-center rounded-2xl bg-primary-container text-[15px] font-semibold text-white hover:bg-black disabled:opacity-70"
                 >
-                    <Sparkles className="size-4.5" />
+                    {busy ? <Loader2 className="size-4 animate-spin" /> : "Done"}
                 </button>
             </div>
         </div>
     );
 }
 
-const FOLDER_COLORS = ["#c4552f", "#5f6a2e", "#6b51a8", "#2f6a8a", "#946a1c", "#b4472b"];
+/** Tile tints (background, icon colour), given out in the order folders were made, so neighbours differ. */
+const FOLDER_TINTS: [string, string][] = [
+    ["#f8ddd2", "#b4472b"],
+    ["#e8e6d3", "#5f6a2e"],
+    ["#e3ddf3", "#6b51a8"],
+    ["#dbe7ef", "#2f6a8a"],
+    ["#f3e6cc", "#946a1c"],
+    ["#f1dde6", "#a3456e"],
+];
 const RECENT_KEY = "brainly.recentFolders";
+/** Tiles shown before "Show all", so the Done button stays in reach */
+const FIRST_TILES = 5;
 
 function recentFolders(): number[] {
     try {
@@ -376,11 +364,12 @@ function rememberFolder(folderId: number) {
     }
 }
 
-/** Chips for the user's collections (folders): tap to put the save in one or more, or make a new one. */
+/** The user's collections (folders) as tiles: tap to drop the save in one or more, or make a new one. */
 function FolderPicker({ memoryId, memory }: { memoryId: number; memory: Memory | null }) {
     const [folders, setFolders] = useState<Collection[] | null>(null);
     // What the user changed here, over the folders it was already in (e.g. after reloading this page)
     const [changes, setChanges] = useState<Map<number, boolean>>(new Map());
+    const [showAll, setShowAll] = useState(false);
     const [creating, setCreating] = useState(false);
     const [name, setName] = useState("");
     const [error, setError] = useState("");
@@ -399,6 +388,12 @@ function FolderPicker({ memoryId, memory }: { memoryId: number; memory: Memory |
     const savedIn = new Set(memory?.collections?.map((c) => c.id));
     const isIn = (folderId: number) => changes.get(folderId) ?? savedIn.has(folderId);
     const inCount = (folders ?? []).filter((c) => isIn(c.id)).length;
+    // Counts came from the server before this save was added or removed here
+    const countOf = (c: Collection) => c.memoryCount + (isIn(c.id) === savedIn.has(c.id) ? 0 : isIn(c.id) ? 1 : -1);
+
+    // Each folder's colour: its place among the user's folders by age, so it stays put as the order changes
+    const byAge = [...(folders ?? [])].map((c) => c.id).sort((a, b) => a - b);
+    const tintOf = (folderId: number) => FOLDER_TINTS[Math.max(0, byAge.indexOf(folderId)) % FOLDER_TINTS.length];
 
     const setOne = (folderId: number, on: boolean) => setChanges((m) => new Map(m).set(folderId, on));
 
@@ -431,7 +426,8 @@ function FolderPicker({ memoryId, memory }: { memoryId: number; memory: Memory |
             const c = await createCollection(trimmed);
             await addToCollection(c.id, [memoryId]);
             rememberFolder(c.id);
-            setFolders((f) => [{ ...c, memoryCount: 1 }, ...(f ?? [])]);
+            // memoryCount 0 + the save added here (counted by countOf) = 1
+            setFolders((f) => [{ ...c, memoryCount: 0 }, ...(f ?? [])]);
             setOne(c.id, true);
             setName("");
             setCreating(false);
@@ -440,17 +436,51 @@ function FolderPicker({ memoryId, memory }: { memoryId: number; memory: Memory |
         }
     };
 
-    const chip = "flex h-10 flex-none items-center gap-2 rounded-xl border px-3.5 text-[14px] font-medium transition-colors";
+    const visible = folders && !showAll ? folders.slice(0, FIRST_TILES) : folders;
+    const hidden = (folders?.length ?? 0) - (visible?.length ?? 0);
+    const tile = "relative flex h-[84px] flex-col justify-between rounded-2xl border-[1.5px] p-3 text-left transition-colors";
 
     return (
         <div className="grid gap-2.5">
             <div className="flex items-baseline justify-between">
-                <p className="text-[15px] font-semibold">Add to folder</p>
-                <p className="text-[12.5px] text-on-surface-variant">{inCount ? `In ${inCount} folder${inCount > 1 ? "s" : ""}` : "Pick one or more"}</p>
+                <p className="text-[15px] font-semibold">Drop it in a folder</p>
+                <p className="text-[12.5px] text-on-surface-variant">{inCount ? `In ${inCount} folder${inCount > 1 ? "s" : ""}` : "Optional"}</p>
             </div>
-            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+            <div className="grid grid-cols-2 gap-2.5">
+                {visible === null
+                    ? [0, 1, 2, 3].map((i) => <span key={i} className="h-[84px] animate-pulse rounded-2xl bg-surface-container-high" />)
+                    : visible.map((c) => {
+                          const on = isIn(c.id);
+                          const [bg, fg] = tintOf(c.id);
+                          const n = countOf(c);
+                          return (
+                              <button
+                                  key={c.id}
+                                  type="button"
+                                  onClick={() => toggle(c)}
+                                  aria-pressed={on}
+                                  style={{ background: bg }}
+                                  className={`${tile} ${on ? "border-on-surface" : "border-transparent hover:border-on-surface/25"}`}
+                              >
+                                  <span className="grid size-[26px] place-items-center rounded-lg bg-white/65" style={{ color: fg }}>
+                                      <Folder className="size-[15px]" />
+                                  </span>
+                                  <span className="grid min-w-0">
+                                      <span className="truncate text-[14.5px] font-semibold">{c.name}</span>
+                                      <span className="text-[12px] text-on-surface/65">
+                                          {n} save{n === 1 ? "" : "s"}
+                                      </span>
+                                  </span>
+                                  {on && (
+                                      <span className="absolute top-2.5 right-2.5 grid size-[22px] place-items-center rounded-full bg-on-surface text-white">
+                                          <Check className="size-3" strokeWidth={3.2} />
+                                      </span>
+                                  )}
+                              </button>
+                          );
+                      })}
                 {creating ? (
-                    <form onSubmit={create} className="flex-none">
+                    <form onSubmit={create} className={`${tile} justify-center border-on-surface/40 bg-surface-container-lowest`}>
                         <input
                             autoFocus
                             value={name}
@@ -460,37 +490,25 @@ function FolderPicker({ memoryId, memory }: { memoryId: number; memory: Memory |
                             placeholder="Folder name"
                             aria-label="New folder name"
                             enterKeyHint="done"
-                            className="h-10 w-40 rounded-xl border border-on-surface/40 bg-surface-container-lowest px-3.5 text-[14px] outline-none"
+                            className="w-full bg-transparent text-[14.5px] font-semibold outline-none"
                         />
+                        <span className="text-[11.5px] text-on-surface-variant">Press Enter to create</span>
                     </form>
                 ) : (
-                    <button type="button" onClick={() => setCreating(true)} className={`${chip} border-dashed border-outline text-on-surface-variant hover:text-on-surface`}>
-                        <Plus className="size-4" /> New
+                    <button
+                        type="button"
+                        onClick={() => setCreating(true)}
+                        className="flex h-[84px] items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-outline-variant text-[14px] font-semibold text-on-surface-variant hover:border-outline hover:text-on-surface"
+                    >
+                        <Plus className="size-4" /> New folder
                     </button>
                 )}
-                {folders === null
-                    ? [0, 1, 2].map((i) => <span key={i} className="h-10 w-24 flex-none animate-pulse rounded-xl bg-surface-container-high" />)
-                    : folders.map((c) => {
-                          const on = isIn(c.id);
-                          return (
-                              <button
-                                  key={c.id}
-                                  type="button"
-                                  onClick={() => toggle(c)}
-                                  aria-pressed={on}
-                                  className={`${chip} ${on ? "border-primary-container bg-primary-container text-white" : "border-outline-variant bg-surface-container-lowest hover:border-on-surface/50"}`}
-                              >
-                                  {on ? (
-                                      <Check className="size-4" strokeWidth={2.5} />
-                                  ) : (
-                                      <span className="size-2 rounded-[3px]" style={{ background: FOLDER_COLORS[c.id % FOLDER_COLORS.length] }} />
-                                  )}
-                                  <span className="max-w-40 truncate">{c.name}</span>
-                              </button>
-                          );
-                      })}
             </div>
-            {folders?.length === 0 && !creating && <p className="text-[12.5px] text-on-surface-variant">No folders yet. Tap New to make your first one.</p>}
+            {hidden > 0 && (
+                <button type="button" onClick={() => setShowAll(true)} className="justify-self-center text-[13px] text-on-surface-variant underline underline-offset-4 hover:text-on-surface">
+                    Show all {folders!.length} folders
+                </button>
+            )}
             {error && <p className="text-[12.5px] text-error">{error}</p>}
         </div>
     );
