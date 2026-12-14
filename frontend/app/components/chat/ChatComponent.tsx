@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { AlertCircle, ArrowRight, Check, Copy, Sparkles } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, Copy } from "lucide-react";
 
 import { getConversation, streamChat } from "../../services/api";
-import { ThinkingDots } from "./ThinkingDots";
+import { BrainBubble } from "../brand/BrainBubble";
 import { SourceShelf } from "./Sources";
 import { AnswerMarkdown } from "./AnswerMarkdown";
 import type { ChatMessage, SearchFilters, Source } from "../../types/memory";
@@ -126,9 +126,15 @@ function AssistantMessage({ message, activeN, onOpenSource }: { message: ChatMes
 
     return (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid gap-4">
-            <span className={`grid size-7 place-items-center rounded-lg bg-tertiary-container text-primary ${message.streaming ? "animate-pulse" : ""}`} title="Brainly">
-                <Sparkles className="size-4" />
-            </span>
+            <motion.span
+                initial={{ scale: 0.6, rotate: -8 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ type: "spring", stiffness: 420, damping: 16 }}
+                className="size-8 origin-bottom-left text-on-surface"
+                title="Brainly"
+            >
+                <BrainBubble className="size-8" thinking={message.streaming} />
+            </motion.span>
 
             {message.error ? (
                 <div className="flex flex-wrap items-start gap-x-2 gap-y-2.5 rounded-xl border border-error/30 bg-error/5 px-4 py-3 text-sm text-error">
@@ -141,9 +147,7 @@ function AssistantMessage({ message, activeN, onOpenSource }: { message: ChatMes
                     )}
                 </div>
             ) : waiting ? (
-                <span className="flex items-center gap-2.5 text-[15px] text-on-surface-variant">
-                    <ThinkingDots /> Searching your memories…
-                </span>
+                <span className="text-[15px] text-on-surface-variant">Searching your memories…</span>
             ) : (
                 <AnswerMarkdown text={message.content} sources={sources} activeN={activeN} onCite={open} />
             )}

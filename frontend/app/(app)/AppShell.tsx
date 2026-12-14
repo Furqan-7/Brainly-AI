@@ -19,12 +19,12 @@ import {
     Network,
     Plus,
     Settings,
-    Sparkles,
     Star,
     Trash2,
     X,
     type LucideIcon,
 } from "lucide-react";
+import { BrainBubble } from "@/app/components/brand/BrainBubble";
 import { useAuth } from "@/app/hooks/useAuth";
 import { useInstall } from "@/app/components/pwa";
 import { deleteConversation, errorMessage, getCollections, getConversations, getCounts, logout, resendVerificationEmail } from "@/app/services/api";
@@ -66,10 +66,10 @@ export function useShell(): Shell {
     return shell;
 }
 
-type NavItem = { href: string; label: string; icon: LucideIcon; hint: string; count?: (c: MemoryCounts | null, cols: Collection[]) => number | undefined; sub?: boolean };
+type NavItem = { href: string; label: string; icon: LucideIcon | typeof BrainBubble; hint: string; count?: (c: MemoryCounts | null, cols: Collection[]) => number | undefined; sub?: boolean };
 
 const NAV: NavItem[] = [
-    { href: "/chat", label: "Ask", icon: Sparkles, hint: "Ask your brain anything" },
+    { href: "/chat", label: "Ask", icon: BrainBubble, hint: "Ask your brain anything" },
     { href: "/library", label: "Library", icon: Library, hint: "Everything you've saved", count: (c) => c?.total },
     { href: "/library?view=starred", label: "Starred", icon: Star, hint: "What you starred", count: (c) => c?.starred, sub: true },
     { href: "/library?view=archived", label: "Archive", icon: Archive, hint: "Out of the way, still searchable by you", count: (c) => c?.archived, sub: true },
