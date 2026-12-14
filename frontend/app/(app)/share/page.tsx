@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
-import { AlertCircle, Check, Folder, Loader2, Pencil, Play, Plus, Sparkles } from "lucide-react";
+import { AlertCircle, Check, Folder, Loader2, Pencil, Play, Plus } from "lucide-react";
 import axios from "axios";
 import {
     addMemory, addToCollection, createCollection, deleteMemory, errorMessage, getCollections, getMemoryStatuses,
@@ -255,10 +255,13 @@ function SavedView({ id, memory, onUndone }: { id: number; memory: Memory | null
                         {thumb ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={thumb} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
-                        ) : (
+                        ) : meta ? (
                             <span className="grid size-full place-items-center">
-                                {meta ? <Icon className={`size-10 ${meta.color}`} /> : <Sparkles className="size-10 text-primary" />}
+                                <Icon className={`size-10 ${meta.color}`} />
                             </span>
+                        ) : (
+                            // Not loaded yet: a plain shimmer, no placeholder icon
+                            <span className="block size-full animate-pulse bg-surface-container-highest" />
                         )}
                         {thumb && meta && (
                             <span className="absolute top-2 left-2 flex items-center gap-1.5 rounded-full bg-black/55 py-1 pr-2.5 pl-1.5 text-[11px] font-semibold text-white backdrop-blur">
