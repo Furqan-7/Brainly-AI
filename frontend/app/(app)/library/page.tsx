@@ -8,6 +8,7 @@ import { useMemories } from "@/app/hooks/useMemories";
 import { ContentGrid } from "@/app/components/memory/ContentGrid";
 import { BRAND_COLORS, BrandLogo, type LogoName } from "@/app/components/brand/logos";
 import { RediscoverPanel } from "@/app/components/memory/RediscoverPanel";
+import { InterestTips } from "@/app/components/onboarding/InterestTips";
 import type { MemoryCounts, MemorySort, MemoryType, MemoryView } from "@/app/types/memory";
 import { collectionColor, MEMORIES_CHANGED, PageHeader, useShell } from "../AppShell";
 
@@ -52,7 +53,7 @@ function useShortcutLabel() {
 }
 
 function Library() {
-    const { refreshMe, collections, reloadCollections, openAddContent, counts, reloadCounts } = useShell();
+    const { me, refreshMe, collections, reloadCollections, openAddContent, counts, reloadCounts } = useShell();
     const router = useRouter();
     const params = useSearchParams();
     const viewParam = params.get("view");
@@ -125,7 +126,7 @@ function Library() {
 
             {/* One toolbar: search, type tabs and sort */}
             <div className="sticky top-[61px] z-30 mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-outline-variant/70 bg-surface-container-lowest/95 p-2 shadow-[0_12px_30px_-24px_rgba(60,35,20,0.5)] backdrop-blur md:top-3">
-                <label className="flex min-w-0 flex-[1_1_100%] items-center gap-2.5 md:flex-[1_1_280px] rounded-xl bg-background px-3 py-2.5 text-on-surface-variant focus-within:ring-1 focus-within:ring-on-surface/30">
+                <label data-tour="search" className="flex min-w-0 flex-[1_1_100%] items-center gap-2.5 md:flex-[1_1_280px] rounded-xl bg-background px-3 py-2.5 text-on-surface-variant focus-within:ring-1 focus-within:ring-on-surface/30">
                     <Search className="size-4 flex-none" />
                     <input
                         ref={searchBox}
@@ -246,6 +247,7 @@ function Library() {
                         <p className="max-w-[46ch] text-on-surface-variant">
                             Save a reel, a YouTube video, an article, a PDF or a quick note. Brainly reads it, so you can find it later just by asking.
                         </p>
+                        <InterestTips userId={me?.user.id} />
                         <button
                             type="button"
                             onClick={() => openAddContent()}
