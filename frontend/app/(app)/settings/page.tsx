@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Download, Laptop, Loader2, LogOut, Plug, Puzzle, Smartphone, Trash2 } from "lucide-react";
+import { Check, Copy, Download, Laptop, Loader2, LogOut, DoorOpen, Map as MapIcon, Plug, Puzzle, Smartphone, Trash2 } from "lucide-react";
 import {
     deleteAccount, errorMessage, EXPORT_URL, getDevices, getExtensionToken, logout, signOutDevice, signOutEverywhere,
 } from "@/app/services/api";
 import type { Device, Me } from "@/app/types/memory";
 import { useInstall } from "@/app/components/pwa";
+import { setStage } from "@/app/components/onboarding/store";
 import { PageHeader, useShell } from "../AppShell";
 
 function Section({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
@@ -322,6 +323,26 @@ export default function SettingsPage() {
 
             <Section title="On your phone" aside="Install Brainly, then share reels, videos and links to it from any app. They're saved straight away, with the title, summary and tags added for you.">
                 <InstallApp />
+            </Section>
+
+            <Section title="Getting started" aside="Replay the guided tour of Brainly, or the welcome screens you saw after signing up.">
+                {me && (
+                    <div className="flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setStage(me.user.id, "tour");
+                                router.push("/library");
+                            }}
+                            className={buttonClass}
+                        >
+                            <MapIcon className="size-4" /> Take the tour again
+                        </button>
+                        <button type="button" onClick={() => setStage(me.user.id, "welcome")} className={buttonClass}>
+                            <DoorOpen className="size-4" /> See the welcome screens
+                        </button>
+                    </div>
+                )}
             </Section>
 
             <Section title="Your data" aside="A ZIP of everything you saved, yours to keep or take elsewhere.">

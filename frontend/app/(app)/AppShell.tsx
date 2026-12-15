@@ -34,6 +34,9 @@ import AddContent from "@/app/components/AddContent";
 import { collectionColor } from "@/app/lib/collectionColor";
 import { Logo } from "@/app/components/landing/ui";
 import { shine } from "@/app/components/landing/motion";
+import { Welcome } from "@/app/components/onboarding/Welcome";
+import { Tour, TourEndedToast } from "@/app/components/onboarding/Tour";
+import { useStage } from "@/app/components/onboarding/store";
 
 /** Fired after a memory is added, so pages showing memories can refresh. */
 export const MEMORIES_CHANGED = "brainly:memories-changed";
@@ -67,16 +70,16 @@ export function useShell(): Shell {
     return shell;
 }
 
-type NavItem = { href: string; label: string; icon: LucideIcon | typeof BrainBubble; hint: string; count?: (c: MemoryCounts | null, cols: Collection[]) => number | undefined; sub?: boolean; pro?: boolean };
+type NavItem = { href: string; label: string; icon: LucideIcon | typeof BrainBubble; hint: string; count?: (c: MemoryCounts | null, cols: Collection[]) => number | undefined; sub?: boolean; pro?: boolean; tour?: string };
 
 const NAV: NavItem[] = [
-    { href: "/chat", label: "Ask", icon: BrainBubble, hint: "Ask your brain anything" },
+    { href: "/chat", label: "Ask", icon: BrainBubble, hint: "Ask your brain anything", tour: "ask" },
     { href: "/library", label: "Library", icon: Library, hint: "Everything you've saved", count: (c) => c?.total },
     { href: "/library?view=starred", label: "Starred", icon: Star, hint: "What you starred", count: (c) => c?.starred, sub: true },
     { href: "/library?view=archived", label: "Archive", icon: Archive, hint: "Out of the way, still searchable by you", count: (c) => c?.archived, sub: true },
-    { href: "/collections", label: "Collections", icon: FolderOpen, hint: "Boards you can share", count: (_c, cols) => cols.length },
+    { href: "/collections", label: "Collections", icon: FolderOpen, hint: "Boards you can share", count: (_c, cols) => cols.length, tour: "collections" },
     { href: "/graph", label: "Knowledge graph", icon: Network, hint: "How your saves connect" },
-    { href: "/connect", label: "Connect AI", icon: Plug, hint: "Use your brain in Claude, ChatGPT and more", pro: true },
+    { href: "/connect", label: "Connect AI", icon: Plug, hint: "Use your brain in Claude, ChatGPT and more", pro: true, tour: "connect" },
 ];
 
 export { collectionColor };
@@ -231,7 +234,7 @@ function MainNav({ onNavigate }: { onNavigate?: () => void }) {
     const isActive = useActiveNav();
     return (
         <nav aria-label="App" className="grid gap-px">
-            {NAV.map(({ href, label, icon: Icon, hint, count, sub, pro }) => {
+            {NAV.map(({ href, label, icon: Icon, hint, count, sub, pro, tour }) => {
                 const active = isActive(href);
                 const n = count?.(counts, collections);
                 return (
@@ -240,6 +243,7 @@ function MainNav({ onNavigate }: { onNavigate?: () => void }) {
                         href={href}
                         onClick={onNavigate}
                         title={hint}
+                        data-tour={tour}
                         aria-current={active ? "page" : undefined}
                         className={`group relative flex items-center gap-3 rounded-lg transition-colors ${sub ? "py-1.5 pr-3 pl-10 text-[13.5px]" : "px-3 py-2.5 text-[15px]"} ${active ? "font-medium text-on-surface" : "text-on-surface-variant hover:bg-surface-container-high/60 hover:text-on-surface"}`}
                     >
@@ -370,6 +374,7 @@ function Sidebar({ me, onAdd, onNavigate }: { me: Me | null; onAdd: () => void; 
             <button
                 type="button"
                 onClick={onAdd}
+                data-tour="add"
                 className={`rounded-xl group/btn ${shine} flex items-center justify-center gap-2 bg-primary-container px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-black`}
             >
                 <Plus className="size-4 transition-transform duration-300 group-hover/btn:rotate-90" />
@@ -502,6 +507,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const [drawer, setDrawer] = useState(false);
     const [chats, setChats] = useState<ConversationSummary[]>([]);
     const [decor, setDecor] = useState(false);
+    // First run: welcome screens, then the guided tour (not over a share being saved or a page opened from the welcome)
+    const stage = useStage(me);
+    const firstRun = !["/share", "/extension", "/connect"].includes(pathname);
 
     const reloadChats = useCallback(() => {
         getConversations().then(setChats).catch(() => undefined);
@@ -658,7 +666,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <header className="sticky top-0 z-30 flex items-center justify-between border-b border-outline-variant bg-background/90 px-4 py-3 backdrop-blur md:hidden">
                     <Logo />
                     <div className="flex items-center gap-2">
-                        <button type="button" onClick={() => openAddContent()} className="rounded-lg grid size-9 place-items-center bg-primary-container text-white" title="Add memory">
+                        <button type="button" onClick={() => openAddContent()} data-tour="add" className="rounded-lg grid size-9 place-items-center bg-primary-container text-white" title="Add memory">
                             <Plus className="size-4" />
                         </button>
                         <button type="button" onClick={() => setDrawer(true)} className="rounded-lg grid size-9 place-items-center shadow-[inset_0_0_0_1px_var(--color-outline-variant)]" title="Menu">
@@ -713,6 +721,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         </div>
                     </div>
                 )}
+
+                {firstRun && stage === "welcome" && <Welcome userId={me.user.id} isPro={me.plan.name === "premium"} />}
+                {firstRun && stage === "tour" && <Tour userId={me.user.id} isPro={me.plan.name === "premium"} setMenuOpen={setDrawer} />}
+                <TourEndedToast />
 
                 {adding && (
                     <AddContent
