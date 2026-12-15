@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Download, Laptop, Loader2, LogOut, Puzzle, Smartphone, Trash2 } from "lucide-react";
+import { Check, Copy, Download, Laptop, Loader2, LogOut, Plug, Puzzle, Smartphone, Trash2 } from "lucide-react";
 import {
     deleteAccount, errorMessage, EXPORT_URL, getDevices, getExtensionToken, logout, signOutDevice, signOutEverywhere,
 } from "@/app/services/api";
@@ -308,6 +308,12 @@ export default function SettingsPage() {
                     </div>
                     <p className="text-xs text-on-surface-variant">Connecting signs the extension in for 90 days. Only use the token on your own devices.</p>
                 </div>
+            </Section>
+
+            <Section title="AI assistants" aside="Let Claude, ChatGPT, Cursor and other AI apps search and save to your brain.">
+                <Link href="/connect" className="inline-flex items-center gap-2 rounded-xl border border-outline-variant px-4 py-2.5 text-[14px] font-medium hover:border-on-surface">
+                    <Plug className="size-4" /> Connect an AI app
+                </Link>
             </Section>
 
             <Section title="Connected devices" aside="Every browser extension and AI assistant signed in to your account. Signing one out cuts it off from Brainly straight away.">

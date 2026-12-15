@@ -17,6 +17,7 @@ import {
     MailWarning,
     Menu,
     Network,
+    Plug,
     Plus,
     Settings,
     Star,
@@ -66,7 +67,7 @@ export function useShell(): Shell {
     return shell;
 }
 
-type NavItem = { href: string; label: string; icon: LucideIcon | typeof BrainBubble; hint: string; count?: (c: MemoryCounts | null, cols: Collection[]) => number | undefined; sub?: boolean };
+type NavItem = { href: string; label: string; icon: LucideIcon | typeof BrainBubble; hint: string; count?: (c: MemoryCounts | null, cols: Collection[]) => number | undefined; sub?: boolean; pro?: boolean };
 
 const NAV: NavItem[] = [
     { href: "/chat", label: "Ask", icon: BrainBubble, hint: "Ask your brain anything" },
@@ -75,6 +76,7 @@ const NAV: NavItem[] = [
     { href: "/library?view=archived", label: "Archive", icon: Archive, hint: "Out of the way, still searchable by you", count: (c) => c?.archived, sub: true },
     { href: "/collections", label: "Collections", icon: FolderOpen, hint: "Boards you can share", count: (_c, cols) => cols.length },
     { href: "/graph", label: "Knowledge graph", icon: Network, hint: "How your saves connect" },
+    { href: "/connect", label: "Connect AI", icon: Plug, hint: "Use your brain in Claude, ChatGPT and more", pro: true },
 ];
 
 export { collectionColor };
@@ -225,11 +227,11 @@ function useActiveNav() {
 }
 
 function MainNav({ onNavigate }: { onNavigate?: () => void }) {
-    const { counts, collections } = useShell();
+    const { counts, collections, me } = useShell();
     const isActive = useActiveNav();
     return (
         <nav aria-label="App" className="grid gap-px">
-            {NAV.map(({ href, label, icon: Icon, hint, count, sub }) => {
+            {NAV.map(({ href, label, icon: Icon, hint, count, sub, pro }) => {
                 const active = isActive(href);
                 const n = count?.(counts, collections);
                 return (
@@ -251,6 +253,9 @@ function MainNav({ onNavigate }: { onNavigate?: () => void }) {
                         <Icon className={`${sub ? "size-[15px]" : "size-[18px]"} flex-none transition-transform duration-300 group-hover:scale-110`} />
                         <span className="truncate">{label}</span>
                         {n !== undefined && n > 0 && <span className="ml-auto text-[12px] tabular-nums text-on-surface-variant/70">{n.toLocaleString()}</span>}
+                        {pro && me && me.plan.name !== "premium" && (
+                            <span className="ml-auto rounded-full bg-tertiary-container px-2 py-0.5 text-[10.5px] font-bold tracking-[0.04em] text-primary">PRO</span>
+                        )}
                     </Link>
                 );
             })}
